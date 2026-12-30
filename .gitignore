@@ -1,0 +1,10 @@
+dist/
+node_modules/
+*.jks
+*.keystore
+*.p12
+*.apk
+*.zip
+*.local.*
+__pycache__/
+.env*

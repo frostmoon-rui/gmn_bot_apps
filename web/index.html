@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#111522"><title>GMN Panel</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;font:16px system-ui,sans-serif;color:#f1f6ff;background:#0c101b}
+body{margin:0;background:radial-gradient(ellipse at 44% 14%,#203047,transparent 65%);min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px}
+main{width:min(100%,460px);background:#121b2b;border:1px solid #30415a;border-radius:24px;box-shadow:0 32px 80px #0004;padding:clamp(22px,6vw,38px);min-width:0}
+header,footer,.row{display:flex;align-items:center;gap:12px}header{font-weight:650;letter-spacing:.4px}header span{margin-left:auto;font:12px monospace;color:#85e5cc}h1{font-size:28px;margin:32px 0 12px;letter-spacing:-.6px}
+p,small{color:#a6b8d0;font-size:14px;line-height:1.65}p{margin:6px 0 24px}label{font-weight:550;font-size:13px;display:block}
+input,button{font:inherit;color:inherit;border-radius:12px;border:1px solid #364662;background:#0c1422;padding:13px;width:100%;min-width:0}input{margin-top:8px}
+button{cursor:pointer}button:hover{border-color:#79edd1}button[type=submit]{background:#84e5cb;color:#0c2225;font-weight:700;margin:14px 0 10px;border:none}button[type=submit]:hover{background:#a1f4de}
+#saved{margin-top:20px;border-top:1px solid #31405a;padding-top:12px}.row{margin-top:8px;gap:6px}.row button{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left;font-size:14px}.row button:last-child{width:auto;color:#a6b8d0}
+#warning{color:#ffd499;line-height:1.6;font-size:14px;margin:12px 0 0}#message{color:#ffb6a0;margin:0}footer{margin-top:24px;color:#8195b1;font-size:12px;justify-content:space-between}
+#save{display:flex;align-items:center;gap:8px;margin-top:14px;color:#becce0;font-weight:400}#save input{margin:0;width:16px;height:16px;accent-color:#84e5cb}
+</style></head><body><main>
+<header><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect fill="#84e5cb" width="40" height="40" rx="12"/><path d="M8 21V9l9 5h6l9-5v12q0 11-12 11T8 21" fill="#142238"/><path d="M15 21v2m10-2v2" stroke="#84e5cb" stroke-width="3" stroke-linecap="round"/></svg>GMN Panel<span>01 / CONNECT</span></header>
+<h1>Connect to your bot</h1>
+<p>Enter the address of your GMN Panel. Sign in on the server after checking its address.</p>
+<form id="connect">
+<label>Panel address<input id="address" required placeholder="https://panel.example.org" inputmode="url" autocomplete="off" spellcheck="false"></label>
+<label id="save"><input id="remember" type="checkbox">Remember this address on this device</label>
+<div id="warning" hidden></div>
+<button type="submit" id="go">Connect →</button><p id="message" role="alert"></p>
+</form><div id="saved" hidden></div>
+<footer><span>GMN Apps · 0.1</span><span>frostmoon-rui</span></footer>
+</main><script>
+function panelOrigin(value) {
+  const raw=value.trim();
+  if (!raw || /[\\?#@\s]/.test(raw)) throw Error("Enter a server address without credentials, paths or queries.");
+  const url=new URL(raw.includes("://")?raw:"https://"+raw);
+  if(url.pathname!=="/" || url.username || url.password || !url.hostname) throw Error("Enter only the panel origin.");
+  const h=url.hostname;
+  const lan=/^(?:localhost|[a-z0-9.-]+\.local|\[::1\]|(?:10|127)\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(h);
+  if(url.protocol!=="https:" && !(url.protocol==="http:" && lan)) throw Error("Use HTTPS outside your private network.");
+  return url.origin;
+}
+const byId=id=>document.getElementById(id);
+let confirmation="";
+function reset(){
+  confirmation="";byId("warning").hidden=true;byId("go").textContent="Connect →";byId("message").textContent="";
+}
+function addresses(){
+  try {return JSON.parse(localStorage.getItem("servers")||"[]").map(panelOrigin).slice(0,4)}catch{return []}
+}
+function save(list){
+  try{localStorage.setItem("servers",JSON.stringify(list.slice(0,4)))}catch{}
+  render();
+}
+function render(){
+  const saved=byId("saved"),list=addresses();
+  saved.hidden=!list.length;saved.textContent="Recent panels";
+  for(const item of list){
+    const row=document.createElement("div"),btn=document.createElement("button"),del=document.createElement("button");
+    row.className="row";btn.textContent=item;del.textContent="Forget";del.setAttribute("aria-label","Forget "+item);
+    btn.onclick=()=>{reset();byId("address").value=item;byId("address").focus()};
+    del.onclick=()=>save(list.filter(x=>x!==item));row.append(btn,del);saved.append(row)
+  }
+}
+byId("address").oninput=reset;
+byId("connect").onsubmit=event=>{
+ event.preventDefault();
+ try{
+  const host=panelOrigin(byId("address").value);
+  if(host.startsWith("http:") && confirmation!==host){
+   byId("warning").hidden=false;byId("warning").textContent="HTTP sends your login without encryption. Only continue on a trusted private network. "+host;
+   byId("go").textContent="Continue on LAN";confirmation=host;return
+  }
+  if(byId("remember").checked)save([host,...addresses().filter(x=>x!==host)]);
+  reset();location.assign(host+"/")
+ }catch(error){byId("message").textContent=error.message}
+};
+render();
+</script></body></html>

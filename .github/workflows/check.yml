@@ -1,0 +1,24 @@
+name: Check gmn_bot_apps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run source security and hygiene tests
+        run: python -m unittest discover -s tests -p "test_*.py" -q
+      - name: Syntax check desktop shell
+        run: node --check desktop/main.cjs
+      - name: Byte-compile build tools
+        run: python -m py_compile tools/desktop.py tools/android.py tests/verify.py

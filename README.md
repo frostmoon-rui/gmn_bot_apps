@@ -1,32 +1,41 @@
 # GMN Bot Apps
 
-Cross-platform clients for [GMN Bot](https://github.com/frostmoon-rui/gmn_bot), designed by frostmoon-rui. **Planning stage.** No installers are published yet.
+Cross-platform clients for [GMN Bot](https://github.com/frostmoon-rui/gmn_bot) and its standalone web management backend [Pi GMN Panel](https://github.com/frostmoon-rui/pi-gmn-panel), built by frostmoon-rui.
 
-Run one bot on a Raspberry Pi or a Linux server. Open the same dashboard from a phone, laptop or browser without starting a second bot or QQ session.
+Run one bot and management panel on a Raspberry Pi or Linux host, then open the same dashboard from a phone, laptop, or desktop shell without starting a second bot or QQ session.
 
-## First usable release
+## What is implemented (v0.1.0)
 
-1. Pair one owner device on the local network. Show the active bot instance, QQ connection, last heartbeat, and the timestamp of the last successful refresh. Mark stale data visibly.
-2. Inspect image recognition failures, speech decisions, and conversation participation using reason codes and counters. Keep message content out of diagnostics.
-3. Preview a voice locally, adjust participation preferences, and pause proactive messaging. Require permission checks, explicit confirmation and an audit receipt for changes.
-
-## Proposed distribution
-
-| Target | First client | Later packaging |
+| Target | Source | Packaging & security model |
 | --- | --- | --- |
-| Browser including mobile | Responsive HTML and TypeScript PWA | Installable shell with offline status |
-| Linux x86_64 and ARM64 | Web client and Python gateway | Optional desktop package |
-| Windows x86_64 and ARM64 | Web client | Signed Tauri tray client |
-| macOS Apple silicon and Intel | Web client | Signed, notarized universal app |
-| Android ARM64 and x86_64 emulator | PWA | APK with secure pairing and notifications |
+| Single-file Web launcher | [`web/index.html`](web/index.html) | Strict CSP (`default-src 'none'`), validates panel origin (`https://` externally, explicit warning for trusted LAN `http://`), remembers up to 4 origins locally. |
+| Desktop shell (Linux / Windows / macOS, x64 & ARM64) | [`desktop/main.cjs`](desktop/main.cjs), [`tools/desktop.py`](tools/desktop.py) | Sandboxed Electron shell (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`), pinned to the selected origin, blocks downloads, permissions, and popups, built from SHA-256 verified upstream Electron `v45.8.3` archives ([`tools/electron.sha256`](tools/electron.sha256)). |
+| Android WebView APK | [`android/Main.java`](android/Main.java), [`android/AndroidManifest.xml`](android/AndroidManifest.xml), [`tools/android.py`](tools/android.py) | Minimum API 26 / target API 35, disables file/content access, third-party cookies, and mixed content, pins navigation to one validated origin, and keeps signing keys outside the checkout. |
 
-32-bit x86 and ARMv7 can use a compatible browser. Native builds need separate feasibility checks.
+## Local build and verification
 
-## Implementation order
+Build artifacts are generated under `dist/` (ignored by Git):
 
-- **M1. Read-only web dashboard.** Build a versioned API and a local fixture server. Verify disconnection, stale data, wrong-account rejection and reconnection on a phone and a computer.
-- **M2. Owner controls.** Add device enrollment and revocation, scoped changes, idempotency and rollback. Verify conflict handling from two clients.
-- **M3. Native clients.** Reuse the web UI with Tauri 2. Validate Linux ARM64 and Android first, then Windows, macOS and Linux x86_64. Publish artifacts only for tested targets.
-- **M4. Optional host management.** Package a separate Linux service. Offer a read-only monitor by default. Keep process restarts separate from normal UI operations.
+```sh
+# 1. Verify source security invariants and desktop script syntax
+python3 -m unittest discover -s tests -q
+node --check desktop/main.cjs
 
-See [gateway boundaries](GATEWAY.md). The bot, [autonomy engine](https://github.com/frostmoon-rui/gmn_bot_autonomy) and [Pi deployment](https://github.com/frostmoon-rui/raspberry-pi-linux) remain independent projects.
+# 2. Pack verified Electron desktop archives (requires a local download cache directory)
+python3 tools/desktop.py /path/to/electron-cache
+
+# 3. Build a signed Android APK (signing keystore must live outside this checkout)
+GMN_SIGN_PASS="..." python3 tools/android.py /path/to/android-platform /path/to/build-tools /path/outside/repo/release.jks
+
+# 4. Verify all built archives in dist/ and generate dist/SHA256SUMS.txt
+python3 tests/verify.py
+```
+
+## Roadmap & architecture boundaries
+
+- **M1 (Done in v0.1.0):** Cross-platform origin-pinned Web / Electron / Android launcher shells connecting to [Pi GMN Panel](https://github.com/frostmoon-rui/pi-gmn-panel).
+- **M2. Owner controls & gateway:** Scoped device enrollment, revocation, idempotent mutations, and audit receipts.
+- **M3. Native UX & signed releases:** Automated reproducible releases and optional tray/push integrations.
+- **M4. Optional host management:** Keep process restarts and privileged host controls isolated behind explicit allowlists.
+
+See [gateway boundaries](GATEWAY.md). The bot ([`gmn_bot`](https://github.com/frostmoon-rui/gmn_bot)), [autonomy engine](https://github.com/frostmoon-rui/gmn_bot_autonomy), [management panel](https://github.com/frostmoon-rui/pi-gmn-panel), and [Pi deployment hub](https://github.com/frostmoon-rui/raspberry-pi-linux) remain independent repositories.

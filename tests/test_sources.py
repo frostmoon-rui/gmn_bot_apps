@@ -1,0 +1,76 @@
+"""Offline source integrity, security invariant, and hygiene checks for GMN Bot Apps."""
+
+from __future__ import annotations
+
+import json
+import re
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class ClientSourceTests(unittest.TestCase):
+    def test_web_launcher_enforces_csp_and_https_origin_rules(self):
+        html = (ROOT / 'web' / 'index.html').read_text(encoding='utf-8')
+        self.assertIn("default-src 'none'", html)
+        self.assertIn("form-action 'none'", html)
+        self.assertIn('function panelOrigin(', html)
+        self.assertIn('Use HTTPS outside your private network.', html)
+
+    def test_desktop_shell_keeps_electron_sandbox_hardening(self):
+        main_js = (ROOT / 'desktop' / 'main.cjs').read_text(encoding='utf-8')
+        for required in (
+            'sandbox:true',
+            'contextIsolation:true',
+            'nodeIntegration:false',
+            'webviewTag:false',
+            'setWindowOpenHandler',
+            'will-download',
+        ):
+            self.assertIn(required, main_js)
+
+        pkg = json.loads((ROOT / 'desktop' / 'package.json').read_text(encoding='utf-8'))
+        self.assertEqual(pkg['main'], 'main.cjs')
+        self.assertTrue(pkg['private'])
+
+    def test_android_manifest_and_webview_hardening(self):
+        manifest = ET.fromstring((ROOT / 'android' / 'AndroidManifest.xml').read_text(encoding='utf-8'))
+        self.assertEqual(manifest.attrib.get('package'), 'com.frostmoonrui.gmnpanel')
+        java = (ROOT / 'android' / 'Main.java').read_text(encoding='utf-8')
+        for required in (
+            'setAllowFileAccess(false)',
+            'setAllowContentAccess(false)',
+            'MIXED_CONTENT_NEVER_ALLOW',
+            'setAcceptThirdPartyCookies(view,false)',
+        ):
+            self.assertIn(required, java)
+
+    def test_electron_checksum_table_has_all_six_targets(self):
+        lines = [ln.strip() for ln in (ROOT / 'tools' / 'electron.sha256').read_text(encoding='utf-8').splitlines() if ln.strip()]
+        self.assertEqual(len(lines), 6)
+        targets = set()
+        for line in lines:
+            self.assertRegex(line, r'^[0-9a-f]{64} \*electron-v\d+\.\d+\.\d+-(darwin|linux|win32)-(arm64|x64)\.zip$')
+            targets.add(line.split('*')[1].split('-', 2)[2].removesuffix('.zip'))
+        self.assertEqual(
+            targets,
+            {'darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-arm64', 'win32-x64'},
+        )
+
+    def test_no_secrets_private_ids_or_han_in_tracked_sources(self):
+        forbidden = re.compile(
+            r'(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|991330706|2846746046|192\.168\.10\.|[\u4e00-\u9fff])'
+        )
+        for path in sorted(ROOT.rglob('*')):
+            if not path.is_file() or '.git' in path.parts or 'dist' in path.parts or '__pycache__' in path.parts:
+                continue
+            if path.name == 'test_sources.py':
+                continue
+            text = path.read_text(encoding='utf-8', errors='ignore')
+            self.assertIsNone(forbidden.search(text), f'Unexpected private/non-English content in {path}')
+
+
+if __name__ == '__main__':
+    unittest.main()
