@@ -80,6 +80,20 @@ class ClientSourceTests(unittest.TestCase):
             text = path.read_text(encoding='utf-8', errors='ignore')
             self.assertIsNone(forbidden.search(text), f'Unexpected private/non-English content in {path}')
 
+    def test_web_and_desktop_sources_contain_no_private_hosts_or_credentials(self):
+        forbidden = re.compile(
+            r'192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|'
+            r'172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|'
+            r'AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|'
+            r'bearer\s+[A-Za-z0-9._~+/=-]{16,}|'
+            r'password\s*[:=]\s*\S+',
+            re.IGNORECASE,
+        )
+        for rel in ('web/index.html', 'desktop/main.cjs', 'desktop/package.json'):
+            text = (ROOT / rel).read_text(encoding='utf-8')
+            match = forbidden.search(text)
+            self.assertIsNone(match, f'Hardcoded private host or credential in {rel}: {match}')
+
 
 if __name__ == '__main__':
     unittest.main()

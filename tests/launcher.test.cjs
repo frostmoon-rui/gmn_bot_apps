@@ -55,6 +55,40 @@ test("HTTP needs fresh confirmation after an address change", () => {
   assert.equal(client.memory.size, 0);
 });
 
+test("javascript, file, non-loopback HTTP, userinfo, query and path URLs are rejected", () => {
+  const client = launcher();
+  const rejected = [
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "http://example.org",
+    "https://panel.example.org@evil.test",
+    "https://panel.example.org?x=1",
+    "https://panel.example.org/admin",
+  ];
+  for (const url of rejected) {
+    client.enter(url);
+    client.connect();
+    client.connect();
+    assert.ok(client.elements.message.textContent, "expected an error message for " + url);
+  }
+  assert.deepEqual(client.opened, []);
+  assert.equal(client.memory.size, 0);
+});
+
+test("desktop origin lock treats a fake-suffix lookalike as a different origin", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../desktop/main.cjs"), "utf8");
+  // The desktop shell pins navigation to the first resolved origin and
+  // compares every later navigation with an exact origin equality check.
+  assert.ok(source.includes("u.origin===origin"), "desktop guard must pin by exact origin");
+  assert.ok(source.includes("u.username"), "desktop guard must reject userinfo");
+  assert.ok(source.includes('["https:","http:"]'), "desktop guard must allow only http(s)");
+  const pinned = new URL("https://panel.example.org").origin;
+  const lookalike = new URL("https://panel.example.org.evil.test").origin;
+  const sameHostPath = new URL("https://panel.example.org/admin").origin;
+  assert.notEqual(lookalike, pinned, "suffix lookalike must not share the pinned origin");
+  assert.equal(sameHostPath, pinned, "paths on the pinned host keep the same origin");
+});
+
 test("HTTPS default and optional recent list keep four distinct origins", () => {
   const client = launcher();
   client.elements.remember.checked = true;

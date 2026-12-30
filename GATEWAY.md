@@ -13,3 +13,14 @@ The gateway reads a sanitized snapshot exposed by the running host. Clients neve
 | GET /v1/events | status.read | Server-sent status events with sequence numbers |
 
 Start with polling. After a sequence gap fetch a fresh snapshot. Never replay pending writes on reconnect without checking their receipts. Keep provider keys and QQ credentials on the host. Exclude user identifiers, prompts, audio and image data from event payloads. Cache only static UI assets. Use short-lived authenticated sessions and per-device revocation. Avoid arbitrary shell commands and unrestricted file paths.
+
+## Panel sensitive routes (latest pi-gmn-panel)
+
+The panel may expose enhanced routes for Home Assistant and the authorized local audio library. Clients reaching these routes must satisfy every check, in order:
+
+1. Cloudflare Access (RS256-signed identity) in front of the panel origin.
+2. The panel's own authenticated session cookie.
+3. A per-request CSRF token.
+4. A same-origin check between the request and the panel origin.
+
+API Bearer credentials are deliberately rejected on these sensitive routes. A bearer header never grants access to Home Assistant or audio library controls; it is refused even when the session cookie is otherwise valid. Clients must keep the cookie scoped to the exact panel origin and never replay or forward it elsewhere.
