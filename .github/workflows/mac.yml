@@ -1,11 +1,17 @@
 name: Build macOS installers
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Host for both cross-compiled architectures
+        type: choice
+        default: macos-latest
+        options: [macos-latest, macos-15, macos-26-intel]
 permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 18
     strategy:
       fail-fast: false
