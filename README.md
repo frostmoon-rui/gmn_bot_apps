@@ -12,6 +12,19 @@ Run one bot and management panel on a Raspberry Pi or Linux host, then open the 
 | Desktop shell (Linux / Windows / macOS, x64 & ARM64) | [`desktop/main.cjs`](desktop/main.cjs), [`tools/desktop.py`](tools/desktop.py) | Sandboxed Electron shell (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`), pinned to the selected origin, blocks downloads, permissions, and popups, built from SHA-256 verified upstream Electron `v45.8.3` archives ([`tools/electron.sha256`](tools/electron.sha256)). |
 | Android WebView APK | [`android/Main.java`](android/Main.java), [`android/AndroidManifest.xml`](android/AndroidManifest.xml), [`tools/android.py`](tools/android.py) | Minimum API 26 / target API 35, disables file/content access, third-party cookies, and mixed content, pins navigation to one validated origin, and keeps signing keys outside the checkout. |
 
+## Installation
+
+| Platform | Choose one installer for your CPU | Updating and removing |
+| --- | --- | --- |
+| Windows | Run the matching x64 or ARM64 Setup EXE. Find GMN Panel in Start. | Close the app and rerun Setup to update. Remove via Installed apps. No administrator privileges or startup entry. |
+| Debian / Ubuntu | Use apt with the local amd64 or arm64 DEB file. | Install a newer DEB in place. Remove with `sudo apt remove gmn-panel`. |
+| Fedora | Use dnf with the local x86_64 or aarch64 RPM file. | Install the newer RPM and remove with `sudo dnf remove gmn-panel`. |
+| macOS | Use the Intel x64 or Apple silicon arm64 DMG to drag the app into Applications, or use the PKG for a system installation. | Quit and replace the bundle. Move GMN Panel from Applications to Trash to remove. |
+| Android | Install GMN-Panel.apk on Android 8 or later with a current WebView. | Updates require the same signing key. Uninstall in Android Settings. |
+| Browser | Open GMN-Panel.html directly, or serve the extracted GMN-Panel-Web.zip in its own directory on HTTPS and select Install in a compatible browser. | Only the hosted launcher supports offline startup. The dashboard still requires a connection. Remove the app and clear its site data in the browser. |
+
+Desktop packages are development builds. Windows installers lack Authenticode signatures. The Mac installer has no Developer ID or notarization. macOS may block installation. Linux needs a graphical session and Chromium sandbox support. Keep sandbox restrictions enabled. Sign out before removing a client. Desktop profiles persist across upgrades and removal. Windows Setup leaves separately extracted portable copies in place.
+
 ## Connect to an existing panel
 
 Open the HTML file, install the APK, or extract the entire desktop archive and run GMN Panel. On macOS the wrapper is unsigned and not notarized. On 32-bit systems use the HTML launcher in a compatible browser.
@@ -22,7 +35,7 @@ Sign in on the panel. Available features depend on the host. A saved address is 
 
 ## Local build and verification
 
-Build artifacts are generated under `dist/` (ignored by Git):
+Use Python 3.11 or newer. Build artifacts are generated under `dist/` (ignored by Git):
 
 ```sh
 # 1. Verify source security invariants and desktop script syntax
@@ -31,16 +44,25 @@ node --check desktop/main.cjs
 node --test tests/launcher.test.cjs
 
 # 2. Copy the standalone browser client and pack desktop archives (requires a local download cache directory)
-mkdir -p dist
-cp web/index.html dist/GMN-Panel.html
+python3 tools/web.py
 python3 tools/desktop.py /path/to/electron-cache
 
 # 3. Build a signed Android APK (signing keystore must live outside this checkout)
 GMN_SIGN_PASS="..." python3 tools/android.py /path/to/android-platform /path/to/build-tools /path/outside/repo/release.jks
 
-# 4. Verify all built archives in dist/ and generate dist/SHA256SUMS.txt
-python3 tests/verify.py
+# 4. Build Windows and Linux installers on Linux with NSIS, dpkg-deb and rpmbuild
+python3 tools/windows.py
+python3 tools/linux.py
+
+# 5. On macOS with Xcode command line tools, or use the manual macOS workflow
+bash packaging/macos.sh arm64
+bash packaging/macos.sh x64
+
+# 6. Bring the resulting files together in dist/ and generate SHA256SUMS.txt
+python3 tests/verify.py --all
 ```
+
+The full validation expects 19 files. Without `--all`, the verifier checks only the six ZIPs, the APK and standalone HTML. The manual macOS workflow validates each CPU, checks ad hoc code signing, lists the PKG payload, mounts each DMG and verifies its contents. Download the two job artifacts and verify their checksum files before combining them with local builds. No signing credentials or panel connection settings belong in this repository.
 
 ## Roadmap & architecture boundaries
 
