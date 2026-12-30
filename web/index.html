@@ -29,10 +29,13 @@ button{cursor:pointer}button:hover{border-color:#79edd1}button[type=submit]{back
 function panelOrigin(value) {
   const raw=value.trim();
   if (!raw || /[\\?#@\s]/.test(raw)) throw Error("Enter a server address without credentials, paths or queries.");
-  const url=new URL(raw.includes("://")?raw:"https://"+raw);
+  const address=raw.includes("://")?raw:"https://"+raw;
+  if(!/^https?:\/\/[^/]+\/?$/i.test(address) || address.includes("%") || /:\/?$/.test(address)) throw Error("Enter only the panel origin.");
+  const url=new URL(address);
+  if(url.port==="0" || url.hostname==="launcher.invalid") throw Error("Invalid server address.");
   if(url.pathname!=="/" || url.username || url.password || !url.hostname) throw Error("Enter only the panel origin.");
   const h=url.hostname;
-  const lan=/^(?:localhost|[a-z0-9.-]+\.local|\[::1\]|(?:10|127)\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(h);
+  const lan=/^(?:localhost|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+local|\[::1\]|(?:10|127)\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(h);
   if(url.protocol!=="https:" && !(url.protocol==="http:" && lan)) throw Error("Use HTTPS outside your private network.");
   return url.origin;
 }

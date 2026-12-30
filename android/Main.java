@@ -18,25 +18,14 @@ public final class Main extends Activity {
         view.stopLoading();
         view.loadDataWithBaseURL("https://launcher.invalid/",home,"text/html","utf-8",null);
     }
-    private static int port(URI uri){
-        return uri.getPort()>=0 ? uri.getPort() : ("https".equals(uri.getScheme())?443:80);
-    }
     private boolean allowed(String url){
-        try {
-            URI target=new URI(url);
-            String scheme=target.getScheme();
-            String host=target.getHost();
-            if(host==null || target.getRawUserInfo()!=null ||
-              !("https".equals(scheme)||"http".equals(scheme)))return false;
-            if(panel==null){
-                if(!"https://launcher.invalid/".equals(view.getUrl()))return false;
-                if("http".equals(scheme) && !host.matches("localhost|[a-z0-9.-]+[.]local|127[.].+|10[.].+|192[.]168[.].+|172[.](1[6-9]|2[0-9]|3[01])[.].+")){
-                    return false;
-                }
-                panel=target;
-            }
-            return scheme.equals(panel.getScheme()) && host.equals(panel.getHost()) && port(target)==port(panel);
-        } catch(Exception e){return false;}
+        URI target=PanelOrigin.parse(url);
+        if(target==null)return false;
+        if(panel==null){
+            if(!"https://launcher.invalid/".equals(view.getUrl()) || !PanelOrigin.initial(target))return false;
+            panel=target;
+        }
+        return PanelOrigin.same(panel,target);
     }
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
@@ -58,6 +47,10 @@ public final class Main extends Activity {
         WebSettings s=view.getSettings();
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSafeBrowsingEnabled(true);
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -77,5 +70,5 @@ public final class Main extends Activity {
         reset();
     }
     @Override public void onBackPressed(){if(panel!=null)reset();else finish();}
-    @Override public void onDestroy(){view.destroy();super.onDestroy();}
+    @Override public void onDestroy(){if(view!=null)view.destroy();super.onDestroy();}
 }

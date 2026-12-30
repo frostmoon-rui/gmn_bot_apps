@@ -39,7 +39,7 @@ Sign in on the panel. Available features depend on the host. A saved address is 
 
 ## Panel security boundaries
 
-When the host runs the latest pi-gmn-panel, its enhanced routes for Home Assistant and the authorized local audio library require more than a panel login. These routes work only when the panel is reached through Cloudflare Access (RS256) and the panel itself verifies its authenticated session cookie, a per-request CSRF token, and a same-origin check. API Bearer credentials are deliberately rejected on these sensitive routes, so a bearer header never unlocks Home Assistant or audio library controls.
+The panel administrator must explicitly enable writes with `GMN_PANEL_CONTROLS=1`. When the host runs the latest pi-gmn-panel, its enhanced routes for Home Assistant and the authorized local audio library require more than a panel login. These routes work only when the panel is reached through Cloudflare Access (RS256) and the panel itself verifies its authenticated session cookie, a per-request CSRF token, and a same-origin check. API Bearer credentials are deliberately rejected on these sensitive routes, so a bearer header never unlocks Home Assistant or audio library controls.
 
 The clients send the panel session cookie only to the exact origin that was entered. The web launcher rejects non-origin input (paths, queries, userinfo), non-loopback plain HTTP, and reserved lookalike hostnames ending in .test, .example, .invalid, or a .localhost subdomain. Enter the origin exactly as served by the protected gateway.
 

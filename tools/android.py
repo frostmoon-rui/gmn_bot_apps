@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
     compiled = build/"resources.zip"
     run(exe("aapt2"),"compile","--dir",build/"res","-o",compiled)
     run(exe("aapt2"),"link","-o",apk,"-I",jar,"--manifest",build/"AndroidManifest.xml","-A",build/"assets",compiled)
-    run("javac","--release","8","-classpath",jar,"-d",build,root/"android/Main.java")
+    run("javac","--release","8","-classpath",jar,"-d",build,root/"android/Main.java",root/"android/PanelOrigin.java")
     java_tool("D8","--lib",jar,"--min-api","26","--output",build,*build.rglob("*.class"))
     with zipfile.ZipFile(apk,"a") as z:
         z.write(build/"classes.dex","classes.dex")

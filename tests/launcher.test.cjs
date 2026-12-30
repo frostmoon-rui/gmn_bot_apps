@@ -100,3 +100,49 @@ test("HTTPS default and optional recent list keep four distinct origins", () => 
   assert.deepEqual(JSON.parse(client.memory.get("servers")),
     [3,5,4,2].map(n => "https://node" + n + ".example.org"));
 });
+
+test("normalized paths, port zero and reserved launcher host never connect", () => {
+  const client = launcher();
+  for(const value of ["http://panel.local/a/..","https://panel.example.org:0/",
+      "https://launcher.invalid/","https://panel.example.org/%2E","https://panel.example.org:"]){
+    client.enter(value);
+    client.connect();
+    client.connect();
+  }
+  assert.deepEqual(client.opened,[]);
+});
+
+test("the actual Electron handlers refuse public HTTP, cross-origin redirects and webviews", () => {
+  const hooks = {};
+  const wc = {on(event,cb){hooks[event]=cb;}, setWindowOpenHandler(){}, getURL(){return "file:///mock/index.html";}};
+  const electron = {
+    app:{whenReady:()=>({then:fn=>fn()}),on(){}},
+    BrowserWindow:class {constructor(){this.webContents=wc;} loadURL(){return Promise.resolve();}},
+    Menu:{setApplicationMenu(){},buildFromTemplate(){}},
+    session:{defaultSession:{on(){},setPermissionCheckHandler(){},setPermissionRequestHandler(){}}}
+  };
+  const source = fs.readFileSync(path.join(__dirname,"../desktop/main.cjs"),"utf8");
+  vm.runInNewContext(source, {
+    __dirname: "/mock", URL, require(name) {
+      if(name==="electron")return electron;
+      if(name==="node:url")return {pathToFileURL:()=>({href:wc.getURL()})};
+      if(name==="node:path")return path;
+      throw new Error("Unexpected dependency");
+    }
+  }, {timeout:1000});
+  function allows(type,url){
+    let ok=true;
+    hooks[type]({type,preventDefault(){ok=false;}},url);
+    return ok;
+  }
+  assert.equal(allows("will-attach-webview"),false);
+  assert.equal(allows("will-redirect","https://panel.example.org/"),false);
+  for(const value of ["http://example.org/","https://panel.example.org/path","http://127.example.org/",
+      "http://localhost:0/","https://launcher.invalid/","file:///tmp/"])
+    assert.equal(allows("will-navigate",value),false,value);
+  assert.equal(allows("will-navigate","https://panel.example.org/"),true);
+  assert.equal(allows("will-redirect","https://panel.example.org:443/login"),true);
+  for(const value of ["https://panel.example.org.bad.example/","https://panel.example.org:9443/",
+      "https://user@panel.example.org/","http://panel.example.org/"])
+    assert.equal(allows("will-redirect",value),false,value);
+});
