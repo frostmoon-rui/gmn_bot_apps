@@ -1,0 +1,31 @@
+name: Build macOS installers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/desktop.py "$RUNNER_TEMP/cache" darwin-${{ matrix.arch }}
+      - run: bash packaging/macos.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-${{ matrix.arch }}
+          compression-level: 0
+          retention-days: 3
+          path: |
+            dist/*.dmg
+            dist/*.pkg
+            dist/*.sha256

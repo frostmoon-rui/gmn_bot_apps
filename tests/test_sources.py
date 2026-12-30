@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import unittest
@@ -67,6 +68,14 @@ class ClientSourceTests(unittest.TestCase):
             if not path.is_file() or '.git' in path.parts or 'dist' in path.parts or '__pycache__' in path.parts:
                 continue
             if path.name == 'test_sources.py':
+                continue
+            # Verify the two binary icons by digest instead of decoding them as UTF-8.
+            icons = {
+                'panel.ico': '841d26fe4032bb6523db74a62bc3d592165021b60f7def393533dc2f7331133c',
+                'panel.png': '627b9ef0445ec67d26c7c22aafb4d81a49bd15d32e8f0fadeb962b0d128dc94b',
+            }
+            if path.parent == ROOT / 'packaging' and path.name in icons:
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), icons[path.name])
                 continue
             text = path.read_text(encoding='utf-8', errors='ignore')
             self.assertIsNone(forbidden.search(text), f'Unexpected private/non-English content in {path}')
