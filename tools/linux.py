@@ -62,6 +62,7 @@ Summary: {SUMMARY}
 License: LicenseRef-GMN-Panel AND MIT
 AutoReqProv: no
 Requires: gtk3, nss, alsa-lib, mesa-libgbm, libX11, libXcomposite, libXdamage, libXrandr, libXfixes
+Requires: libX11-xcb.so.1()(64bit)
 Requires: cups-libs, libdrm, libxkbcommon, libnotify, libsecret, libXScrnSaver, libXtst, at-spi2-core
 %description
 {SUMMARY}. Sign in with your own GMN Panel server.

@@ -25,6 +25,10 @@ Run one bot and management panel on a Raspberry Pi or Linux host, then open the 
 
 Desktop packages are development builds. Windows installers lack Authenticode signatures. The Mac installer has no Developer ID or notarization. macOS may block installation. Linux needs a graphical session and Chromium sandbox support. Keep sandbox restrictions enabled. Sign out before removing a client. Desktop profiles persist across upgrades and removal. Windows Setup leaves separately extracted portable copies in place.
 
+### Linux troubleshooting
+
+If the launcher is blank and the terminal reports EGL initialization failures in WSLg, try `gmn-panel --disable-gpu` for that launch. This leaves the browser sandbox enabled. Use a normal desktop user session. Where possible install the DEB or RPM through the distribution package manager so it resolves shared libraries.
+
 ## Connect to an existing panel
 
 Open the HTML file, install the APK, or extract the entire desktop archive and run GMN Panel. On macOS the wrapper is unsigned and not notarized. On 32-bit systems use the HTML launcher in a compatible browser.

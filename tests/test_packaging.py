@@ -41,6 +41,13 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(manifest.find("application").attrib[ns+"icon"], "@mipmap/panel")
         self.assertRegex(version, re.compile(r"^\d+\.\d+\.\d+$"))
 
+    def test_linux_desktop_dependencies(self):
+        source = (ROOT/"tools/linux.py").read_text()
+        self.assertIn("libx11-xcb1", source)
+        self.assertIn("libX11-xcb.so.1()(64bit)", source)
+        self.assertIn("Exec=/opt/gmn-panel/GMN-Panel", source)
+        self.assertNotIn("--no-sandbox", source)
+
     def test_per_user_windows_install(self):
         script = (ROOT/"packaging/windows.nsi").read_text()
         self.assertIn("RequestExecutionLevel user", script)
