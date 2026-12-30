@@ -61,8 +61,15 @@ class ClientSourceTests(unittest.TestCase):
         )
 
     def test_no_secrets_private_ids_or_han_in_tracked_sources(self):
-        forbidden = re.compile(
-            r'(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|991330706|2846746046|192\.168\.10\.|[\u4e00-\u9fff])'
+        universal_forbidden = re.compile(
+            r'(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}|ghp_[0-9A-Za-z]{20,}|'
+            r'github_pat_[0-9A-Za-z_]{20,}|AKIA[0-9A-Z]{16}|'
+            r'-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----|'
+            r'[A-Za-z]:\\Users\\[^\s"\'<>]+|/home/[A-Za-z0-9._-]+/|'
+            r'[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])'
+        )
+        private_lan = re.compile(
+            r'\b(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}\b'
         )
         for path in sorted(ROOT.rglob('*')):
             if not path.is_file() or '.git' in path.parts or 'dist' in path.parts or '__pycache__' in path.parts:
@@ -78,7 +85,15 @@ class ClientSourceTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), icons[path.name])
                 continue
             text = path.read_text(encoding='utf-8', errors='ignore')
-            self.assertIsNone(forbidden.search(text), f'Unexpected private/non-English content in {path}')
+            self.assertIsNone(universal_forbidden.search(text), f'Unexpected secret/private/non-English content in {path}')
+            if 'tests' not in path.parts:
+                self.assertIsNone(private_lan.search(text), f'Unexpected RFC 1918 private IP in {path}')
+
+    def test_ci_signing_and_source_tests_use_pure_lf(self):
+        for rel in ('.github/workflows/check.yml', 'SIGNING.md', 'tests/test_sources.py'):
+            target = ROOT / rel
+            self.assertTrue(target.is_file(), f'Missing expected file: {rel}')
+            self.assertNotIn(b'\r', target.read_bytes(), f'{rel} must use pure LF line endings')
 
     def test_web_and_desktop_sources_contain_no_private_hosts_or_credentials(self):
         forbidden = re.compile(

@@ -81,4 +81,4 @@ The full validation expects 19 files. Without `--all`, the verifier checks only 
 - **M3. Native UX & signed releases:** Automated reproducible releases and optional tray/push integrations.
 - **M4. Optional host management:** Keep process restarts and privileged host controls isolated behind explicit allowlists.
 
-See [gateway boundaries](GATEWAY.md). The bot ([`gmn_bot`](https://github.com/frostmoon-rui/gmn_bot)), [autonomy engine](https://github.com/frostmoon-rui/gmn_bot_autonomy), [management panel](https://github.com/frostmoon-rui/pi-gmn-panel), and [Pi deployment hub](https://github.com/frostmoon-rui/raspberry-pi-linux) remain independent repositories.
+See [gateway boundaries](GATEWAY.md) and the [release signing & verification guide](SIGNING.md). The bot ([`gmn_bot`](https://github.com/frostmoon-rui/gmn_bot)), [autonomy engine](https://github.com/frostmoon-rui/gmn_bot_autonomy), [management panel](https://github.com/frostmoon-rui/pi-gmn-panel), and [Pi deployment hub](https://github.com/frostmoon-rui/raspberry-pi-linux) remain independent repositories.
