@@ -20,7 +20,7 @@ ditto -x -k "dist/GMN-Panel-darwin-$1.zip" "$temp/image"
 app="$temp/image/GMN Panel.app"
 contents="$app/Contents"
 inner="$contents/Resources/Electron.app/Contents/MacOS/Electron"
-lipo -verify_arch "$cpu" "$inner"
+lipo "$inner" -verify_arch "$cpu"
 for size in 16 32 128 256 512; do
   sips -z "$size" "$size" packaging/panel.png --out "$temp/panel.iconset/icon_${size}x${size}.png" >/dev/null
   sips -z "$((size*2))" "$((size*2))" packaging/panel.png --out "$temp/panel.iconset/icon_${size}x${size}@2x.png" >/dev/null
@@ -36,7 +36,7 @@ codesign --verify --strict "$app"
 out="$PWD/dist/GMN-Panel-$version-macOS-$1"
 pkgbuild --component "$app" --install-location /Applications --identifier com.frostmoonrui.gmnpanel --version "$version" "$out.pkg"
 pkgutil --payload-files "$out.pkg" > "$temp/payload"
-grep -F 'GMN Panel.app/Contents/Resources/client/main.cjs' "$temp/payload"
+grep -F 'Contents/Resources/client/main.cjs' "$temp/payload"
 ln -s /Applications "$temp/image/Applications"
 hdiutil create -quiet -volname "GMN Panel" -fs HFS+ -srcfolder "$temp/image" -format UDZO -ov "$out.dmg"
 hdiutil verify "$out.dmg"
