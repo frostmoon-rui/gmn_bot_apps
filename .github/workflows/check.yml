@@ -20,5 +20,7 @@ jobs:
         run: python -m unittest discover -s tests -p "test_*.py" -q
       - name: Syntax check desktop shell
         run: node --check desktop/main.cjs
+      - name: Test panel addressing and connection flow
+        run: node --test tests/launcher.test.cjs
       - name: Byte-compile build tools
         run: python -m py_compile tools/desktop.py tools/android.py tests/verify.py
