@@ -37,7 +37,7 @@ class PackagingTests(unittest.TestCase):
         manifest = ElementTree.parse(ROOT/"android/AndroidManifest.xml").getroot()
         ns = "{http://schemas.android.com/apk/res/android}"
         self.assertEqual(version, manifest.attrib[ns+"versionName"])
-        self.assertGreaterEqual(int(manifest.attrib[ns+"versionCode"]), 3)
+        self.assertGreaterEqual(int(manifest.attrib[ns+"versionCode"]), 4)
         self.assertEqual(manifest.find("application").attrib[ns+"icon"], "@mipmap/panel")
         self.assertRegex(version, re.compile(r"^\d+\.\d+\.\d+$"))
 

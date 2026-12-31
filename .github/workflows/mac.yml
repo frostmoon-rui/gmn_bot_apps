@@ -34,4 +34,5 @@ jobs:
           path: |
             dist/*.dmg
             dist/*.pkg
+            dist/GMN-Panel-darwin-*.zip
             dist/*.sha256

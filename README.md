@@ -4,7 +4,7 @@ Cross-platform clients for [GMN Bot](https://github.com/frostmoon-rui/gmn_bot) a
 
 Run one bot and management panel on a Raspberry Pi or Linux host, then open the same dashboard from a phone, laptop, or desktop shell without starting a second bot or QQ session.
 
-## What is implemented (v0.1.1 + upcoming v0.2.0 reliability upgrades)
+## What is implemented (v0.2.0)
 
 | Target | Source | Packaging & security model |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Open the HTML file, install the APK, or extract the entire desktop archive and r
 
 Enter the server origin, including the port. For example, use https://panel.example.org on a private HTTPS gateway. If local name resolution fails, use the host's LAN address instead. HTTP on a trusted LAN requires a second confirmation and sends the login in clear text. Do not expose an HTTP panel to the public internet.
 
-Sign in on the panel. Available features depend on the host. A saved address is optional. Forgetting an address does not end a session. Sign out on shared devices. On desktop, use `Ctrl+L`/`Cmd+L` to switch hosts, `Ctrl+R`/`Cmd+R` or `F5` to reload, `Ctrl+0`/`Cmd+0` to reset zoom, or `Clear sessions` to erase local storage, HTTP cache, and auth cache. On Android use Back to return to the launcher. Published `v0.1.0` and `v0.1.1` release archives remain unchanged until the next tagged release build.
+Sign in on the panel. Available features depend on the host. A saved address is optional. Forgetting an address does not end a session. Sign out on shared devices. On desktop, use `Ctrl+L`/`Cmd+L` to switch hosts, `Ctrl+R`/`Cmd+R` or `F5` to reload, `Ctrl+0`/`Cmd+0` to reset zoom, or `Clear sessions` to erase local storage, HTTP cache, and auth cache. On Android use Back to return to the launcher. Published `v0.1.0` and `v0.1.1` release archives remain available.
 
 ## Panel security boundaries
 

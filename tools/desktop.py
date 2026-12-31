@@ -44,7 +44,7 @@ def build(f,digest):
             add(archive,folder+"Info.plist",b"""<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>GMN-Panel</string><key>CFBundleName</key><string>GMN Panel</string>
 <key>CFBundleIdentifier</key><string>com.frostmoonrui.gmnpanel</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.1</string></dict></plist>""")
+<key>CFBundleShortVersionString</key><string>0.2.0</string></dict></plist>""")
             add(archive,folder+"MacOS/GMN-Panel",b"""#!/bin/sh
 base="$(dirname "$0")/../Resources"
 exec "$base/Electron.app/Contents/MacOS/Electron" "$base/client"
