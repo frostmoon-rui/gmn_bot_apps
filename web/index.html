@@ -26,16 +26,20 @@ button{cursor:pointer}button:hover{border-color:#79edd1}button[type=submit]{back
 </form><div id="saved" hidden></div>
 <footer><span>GMN Apps · 0.1</span><span>frostmoon-rui</span></footer>
 </main><script>
+const oct="(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+const lanRe=new RegExp("^(?:localhost|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:localhost|local)|\\[::1\\]|(?:10|127)(?:\\."+oct+"){3}|192\\.168(?:\\."+oct+"){2}|172\\.(?:1[6-9]|2\\d|3[01])(?:\\."+oct+"){2})$");
 function panelOrigin(value) {
-  const raw=value.trim();
-  if (!raw || /[\\?#@\s]/.test(raw)) throw Error("Enter a server address without credentials, paths or queries.");
+  const raw=String(value||"").trim();
+  if (!raw || raw.length>512 || /[\x00-\x1f\x7f\\?#@\s]/.test(raw)) throw Error("Enter a server address without credentials, paths or queries.");
   const address=raw.includes("://")?raw:"https://"+raw;
   if(!/^https?:\/\/[^/]+\/?$/i.test(address) || address.includes("%") || /:\/?$/.test(address)) throw Error("Enter only the panel origin.");
   const url=new URL(address);
   if(url.port==="0" || url.hostname==="launcher.invalid") throw Error("Invalid server address.");
   if(url.pathname!=="/" || url.username || url.password || !url.hostname) throw Error("Enter only the panel origin.");
   const h=url.hostname;
-  const lan=/^(?:localhost|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+local|\[::1\]|(?:10|127)\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(h);
+  const rawHost=address.replace(/^https?:\/\//i,"").replace(/\/$/,"").replace(/:\d+$/,"").toLowerCase();
+  if(/^\d+\.\d+\.\d+\.\d+$/.test(h) && rawHost!==h) throw Error("Invalid server address.");
+  const lan=lanRe.test(h);
   if(url.protocol!=="https:" && !(url.protocol==="http:" && lan)) throw Error("Use HTTPS outside your private network.");
   return url.origin;
 }
@@ -56,7 +60,7 @@ function render(){
   saved.hidden=!list.length;saved.textContent="Recent panels";
   for(const item of list){
     const row=document.createElement("div"),btn=document.createElement("button"),del=document.createElement("button");
-    row.className="row";btn.textContent=item;del.textContent="Forget";del.setAttribute("aria-label","Forget "+item);
+    row.className="row";btn.type="button";del.type="button";btn.textContent=item;del.textContent="Forget";del.setAttribute("aria-label","Forget "+item);
     btn.onclick=()=>{reset();byId("address").value=item;byId("address").focus()};
     del.onclick=()=>save(list.filter(x=>x!==item));row.append(btn,del);saved.append(row)
   }

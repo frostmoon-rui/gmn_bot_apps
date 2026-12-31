@@ -15,7 +15,9 @@ static int resource(char target[PATH_MAX], const char *contents, const char *suf
 int main(void) {
     char path[PATH_MAX], resolved[PATH_MAX], runtime[PATH_MAX], client[PATH_MAX];
     uint32_t size = sizeof(path);
-    if (_NSGetExecutablePath(path, &size) || !realpath(path, resolved)) return 1;
+    if (_NSGetExecutablePath(path, &size)) return 1;
+    path[sizeof(path) - 1] = '\0';
+    if (!realpath(path, resolved)) return 1;
     char *file = strrchr(resolved, '/');
     if (!file) return 1;
     *file = '\0';
@@ -24,9 +26,10 @@ int main(void) {
     if (!component || strcmp(component, "/MacOS")) return 1;
     *component = '\0';
     if (!resource(runtime, dir, "Electron.app/Contents/MacOS/Electron") ||
-        !resource(client, dir, "client")) return 1;
-    if (unsetenv("ELECTRON_RUN_AS_NODE") || unsetenv("NODE_OPTIONS") ||
-        unsetenv("NODE_PATH") || unsetenv("ELECTRON_DISABLE_SECURITY_WARNINGS")) return 1;
+        !resource(client, dir, "client") || runtime[0] != '/' || client[0] != '/') return 1;
+    if (unsetenv("ELECTRON_RUN_AS_NODE") || unsetenv("ELECTRON_NO_ASAR") ||
+        unsetenv("NODE_OPTIONS") || unsetenv("NODE_PATH") ||
+        unsetenv("NODE_REPL_EXTERNAL_MODULE") || unsetenv("ELECTRON_DISABLE_SECURITY_WARNINGS")) return 1;
     execl(runtime, runtime, client, (char *)NULL);
     perror("GMN Panel");
     return 1;

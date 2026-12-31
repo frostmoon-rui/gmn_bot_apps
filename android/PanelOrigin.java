@@ -25,7 +25,8 @@ final class PanelOrigin {
 
     private static boolean local(String host) {
         host = host.toLowerCase(Locale.ROOT);
-        if (host.equals("localhost") || host.equals("[::1]") || host.endsWith(".local")) return true;
+        if (host.equals("localhost") || host.equals("[::1]") ||
+            host.matches("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:local|localhost)")) return true;
         String[] octets = host.split("\\.", -1);
         if (octets.length != 4) return false;
         for (String part : octets) {

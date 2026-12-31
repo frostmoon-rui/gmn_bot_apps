@@ -145,4 +145,24 @@ test("the actual Electron handlers refuse public HTTP, cross-origin redirects an
   for(const value of ["https://panel.example.org.bad.example/","https://panel.example.org:9443/",
       "https://user@panel.example.org/","http://panel.example.org/"])
     assert.equal(allows("will-redirect",value),false,value);
+  assert.equal(allows("will-frame-navigate","https://panel.example.org/embed"),true);
+  assert.equal(allows("will-frame-navigate","https://attacker.example/embed"),false);
+});
+
+test("RFC 6761 *.localhost is permitted over HTTP while invalid IPv4 octets and bare .local are rejected", () => {
+  const client = launcher();
+  for (const bad of ["http://10.999.0.1:8790", "http://10.01.0.1:8790", "http://192.168.1.256",
+      "http://.local:8790", "http://.localhost:8790", "http://local:8790"]) {
+    client.enter(bad);
+    client.connect();
+    client.connect();
+    assert.ok(client.elements.message.textContent, "expected rejection for " + bad);
+  }
+  assert.deepEqual(client.opened, []);
+
+  client.enter("http://panel.localhost:8790");
+  client.connect();
+  assert.equal(client.elements.warning.hidden, false);
+  client.connect();
+  assert.deepEqual(client.opened, ["http://panel.localhost:8790/"]);
 });

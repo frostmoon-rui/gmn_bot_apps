@@ -35,6 +35,7 @@ public final class Main extends Activity {
             while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
             home=out.toString("UTF-8");
         }catch(IOException e){finish();return;}
+        WebView.setWebContentsDebuggingEnabled(false);
         view=new WebView(this);
         setContentView(view);
         view.setBackgroundColor(0xff0c101b);
@@ -49,7 +50,10 @@ public final class Main extends Activity {
         s.setAllowContentAccess(false);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
+        s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setGeolocationEnabled(false);
+        s.setSaveFormData(false);
         s.setSafeBrowsingEnabled(true);
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -66,6 +70,7 @@ public final class Main extends Activity {
                 }
             }
             @Override public void onPageFinished(WebView w,String url){w.clearHistory();}
+            @Override public boolean onRenderProcessGone(WebView w,RenderProcessGoneDetail detail){finish();return true;}
         });
         reset();
     }

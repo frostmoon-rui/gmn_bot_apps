@@ -8,6 +8,7 @@ case "$1" in
   *) exit 2 ;;
 esac
 version=$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
 temp=$(mktemp -d)
 mount="$temp/verify"
 cleanup(){
@@ -44,4 +45,4 @@ hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$out.dmg"
 codesign --verify --strict "$mount/GMN Panel.app"
 cmp "$mount/GMN Panel.app/Contents/Resources/client/index.html" web/index.html
 hdiutil detach "$mount"
-(cd dist && shasum -a 256 GMN-Panel-*-"$1".{dmg,pkg} > "macOS-$1.sha256")
+(cd dist && shasum -a 256 "GMN-Panel-$version-macOS-$1.dmg" "GMN-Panel-$version-macOS-$1.pkg" > "macOS-$1.sha256")
