@@ -4,7 +4,7 @@ Cross-platform clients for [GMN Bot](https://github.com/frostmoon-rui/gmn_bot) a
 
 Run one bot and management panel on a Raspberry Pi or Linux host, then open the same dashboard from a phone, laptop, or desktop shell without starting a second bot or QQ session.
 
-## What is implemented (v0.1.0)
+## What is implemented (v0.1.1)
 
 | Target | Source | Packaging & security model |
 | --- | --- | --- |
