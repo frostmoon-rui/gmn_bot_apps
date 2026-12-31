@@ -1,30 +1,51 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#111522"><title>GMN Panel</title>
 <style>
 *{box-sizing:border-box} :root{color-scheme:dark;font:16px system-ui,sans-serif;color:#f1f6ff;background:#0c101b}
 body{margin:0;background:radial-gradient(ellipse at 44% 14%,#203047,transparent 65%);min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px}
 main{width:min(100%,460px);background:#121b2b;border:1px solid #30415a;border-radius:24px;box-shadow:0 32px 80px #0004;padding:clamp(22px,6vw,38px);min-width:0}
-header,footer,.row{display:flex;align-items:center;gap:12px}header{font-weight:650;letter-spacing:.4px}header span{margin-left:auto;font:12px monospace;color:#85e5cc}h1{font-size:28px;margin:32px 0 12px;letter-spacing:-.6px}
-p,small{color:#a6b8d0;font-size:14px;line-height:1.65}p{margin:6px 0 24px}label{font-weight:550;font-size:13px;display:block}
-input,button{font:inherit;color:inherit;border-radius:12px;border:1px solid #364662;background:#0c1422;padding:13px;width:100%;min-width:0}input{margin-top:8px}
-button{cursor:pointer}button:hover{border-color:#79edd1}button[type=submit]{background:#84e5cb;color:#0c2225;font-weight:700;margin:14px 0 10px;border:none}button[type=submit]:hover{background:#a1f4de}
-#saved{margin-top:20px;border-top:1px solid #31405a;padding-top:12px}.row{margin-top:8px;gap:6px}.row button{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left;font-size:14px}.row button:last-child{width:auto;color:#a6b8d0}
-#warning{color:#ffd499;line-height:1.6;font-size:14px;margin:12px 0 0}#message{color:#ffb6a0;margin:0}footer{margin-top:24px;color:#8195b1;font-size:12px;justify-content:space-between}
+header,footer,.row,.btn-group{display:flex;align-items:center;gap:10px}header{font-weight:650;letter-spacing:.4px}header span{margin-left:auto;font:12px monospace;color:#85e5cc}h1{font-size:28px;margin:28px 0 10px;letter-spacing:-.6px}
+p,small,li{color:#a6b8d0;font-size:14px;line-height:1.65}p{margin:6px 0 20px}label{font-weight:550;font-size:13px;display:block}
+input,button{font:inherit;color:inherit;border-radius:12px;border:1px solid #364662;background:#0c1422;padding:12px 13px;width:100%;min-width:0}input{margin-top:8px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:#79edd1}button:disabled{opacity:.55;cursor:wait}
+.btn-group{margin:14px 0 10px}button[type=submit]{background:#84e5cb;color:#0c2225;font-weight:700;border:none;flex:1.4}button[type=submit]:hover:not(:disabled){background:#a1f4de}#probe-btn{flex:1;font-size:14px}
+#probe-box{margin-top:10px;padding:11px 12px;border-radius:12px;border:1px solid #30415a;background:#0c1422;font-size:13px}#probe-box.ok{border-color:#2c7a5f;color:#9ef2d6}#probe-box.err{border-color:#8a3b42;color:#ffb6a0}
+#probe-retry{margin-top:8px;width:auto;padding:7px 12px;font-size:13px}
+details.help{margin-top:14px;border-top:1px solid #26354d;padding-top:12px}details.help summary{cursor:pointer;font-size:13px;color:#85e5cc}details.help ul{margin:8px 0 0;padding-left:18px}
+#saved{margin-top:18px;border-top:1px solid #31405a;padding-top:12px}.row{margin-top:8px;gap:6px}.row button{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left;font-size:14px}.row button:last-child{width:auto;color:#a6b8d0}
+#warning{color:#ffd499;line-height:1.6;font-size:14px;margin:12px 0 0}#message{color:#ffb6a0;margin:0}footer{margin-top:22px;color:#8195b1;font-size:12px;justify-content:space-between}
 #save{display:flex;align-items:center;gap:8px;margin-top:14px;color:#becce0;font-weight:400}#save input{margin:0;width:16px;height:16px;accent-color:#84e5cb}
 </style></head><body><main>
-<header><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect fill="#84e5cb" width="40" height="40" rx="12"/><path d="M8 21V9l9 5h6l9-5v12q0 11-12 11T8 21" fill="#142238"/><path d="M15 21v2m10-2v2" stroke="#84e5cb" stroke-width="3" stroke-linecap="round"/></svg>GMN Panel<span>01 / CONNECT</span></header>
+<header><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect fill="#84e5cb" width="40" height="40" rx="12"/><path d="M8 21V9l9 5h6l9-5v12q0 11-12 11T8 21" fill="#142238"/><path d="M15 21v2m10-2v2" stroke="#84e5cb" stroke-width="3" stroke-linecap="round"/></svg>GMN Panel<span>02 / CONNECT</span></header>
 <h1>Connect to your bot</h1>
 <p>Enter the address of your GMN Panel. Sign in on the server after checking its address.</p>
 <form id="connect">
 <label>Panel address<input id="address" required placeholder="https://panel.example.org" inputmode="url" autocomplete="off" spellcheck="false"></label>
 <label id="save"><input id="remember" type="checkbox">Remember this address on this device</label>
 <div id="warning" hidden></div>
-<button type="submit" id="go">Connect →</button><p id="message" role="alert"></p>
-</form><div id="saved" hidden></div>
-<footer><span>GMN Apps · 0.1</span><span>frostmoon-rui</span></footer>
+<div class="btn-group">
+  <button type="submit" id="go">Connect →</button>
+  <button type="button" id="probe-btn">Test connection</button>
+</div>
+<p id="message" role="alert"></p>
+<div id="probe-box" hidden role="status" aria-live="polite">
+  <div id="probe-status"></div>
+  <button type="button" id="probe-retry" hidden>Retry</button>
+</div>
+</form>
+<details class="help">
+  <summary>Cloudflare Access &amp; Tunnel troubleshooting</summary>
+  <ul>
+    <li>HTTP 502 / 503 or timeouts usually mean <code>cloudflared</code> or <code>gmn-panel.service</code> is offline on the host.</li>
+    <li>If redirected or denied (HTTP 401/403), sign in through Cloudflare Access again and verify your policy email.</li>
+    <li>This launcher runs completely offline with zero external CDN requests.</li>
+  </ul>
+</details>
+<div id="saved" hidden></div>
+<footer><span>GMN Apps · 0.2</span><span>frostmoon-rui</span></footer>
 </main><script>
 const oct="(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
 const lanRe=new RegExp("^(?:localhost|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:localhost|local)|\\[::1\\]|(?:10|127)(?:\\."+oct+"){3}|192\\.168(?:\\."+oct+"){2}|172\\.(?:1[6-9]|2\\d|3[01])(?:\\."+oct+"){2})$");
@@ -45,8 +66,67 @@ function panelOrigin(value) {
 }
 const byId=id=>document.getElementById(id);
 let confirmation="";
+let probeAbort=null;
 function reset(){
-  confirmation="";byId("warning").hidden=true;byId("go").textContent="Connect →";byId("message").textContent="";
+  confirmation="";
+  if(probeAbort){probeAbort.abort();probeAbort=null;}
+  byId("warning").hidden=true;
+  byId("go").textContent="Connect →";
+  byId("message").textContent="";
+  byId("probe-box").hidden=true;
+  byId("probe-box").className="";
+  byId("probe-retry").hidden=true;
+}
+function showProbe(stateCls,text,canRetry){
+  const box=byId("probe-box");
+  box.hidden=false;
+  box.className=stateCls;
+  byId("probe-status").textContent=text;
+  byId("probe-retry").hidden=!canRetry;
+}
+async function runProbe(){
+  byId("message").textContent="";
+  let host;
+  try{
+    host=panelOrigin(byId("address").value);
+  }catch(error){
+    byId("message").textContent=error.message;
+    return false;
+  }
+  if(typeof navigator!=="undefined" && navigator.onLine===false){
+    showProbe("err","Browser is offline. Reconnect to Wi-Fi or mobile data and click Retry.",true);
+    return false;
+  }
+  if(typeof fetch!=="function"){
+    showProbe("err","Connectivity probe unavailable in this browser.",false);
+    return false;
+  }
+  if(probeAbort)probeAbort.abort();
+  const controller=typeof AbortController==="function"?new AbortController():null;
+  probeAbort=controller;
+  const btn=byId("probe-btn");
+  btn.disabled=true;
+  showProbe("","Testing "+host+" ...",false);
+  const started=Date.now();
+  const timer=setTimeout(()=>{if(controller)controller.abort();},5000);
+  try{
+    await fetch(host+"/",{method:"GET",mode:"no-cors",cache:"no-store",credentials:"omit",signal:controller?controller.signal:undefined});
+    const elapsed=Math.max(1,Date.now()-started);
+    showProbe("ok","Reachable ("+elapsed+" ms). Ready to connect to "+host+".",false);
+    return true;
+  }catch(err){
+    if(probeAbort!==controller)return false;
+    const isTimeout=Boolean(err && err.name==="AbortError");
+    const reason=isTimeout
+      ?"Connection timed out after 5s. Verify Cloudflare Tunnel (cloudflared) or LAN availability and retry."
+      :"Unable to reach "+host+". Check network, Cloudflare Access/Tunnel, or host service and retry.";
+    showProbe("err",reason,true);
+    return false;
+  }finally{
+    clearTimeout(timer);
+    if(probeAbort===controller)probeAbort=null;
+    btn.disabled=false;
+  }
 }
 function addresses(){
   try {return JSON.parse(localStorage.getItem("servers")||"[]").map(panelOrigin).slice(0,4)}catch{return []}
@@ -66,6 +146,8 @@ function render(){
   }
 }
 byId("address").oninput=reset;
+byId("probe-btn").onclick=()=>runProbe();
+byId("probe-retry").onclick=()=>runProbe();
 byId("connect").onsubmit=event=>{
  event.preventDefault();
  try{

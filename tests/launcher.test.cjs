@@ -4,11 +4,11 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function launcher() {
+function launcher(overrides = {}) {
   const html = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8");
   const script = html.match(/<script>([^]*?)<\/script>/)[1];
   const elements = { remember: { checked: false } };
-  const element = () => ({append() {}, setAttribute() {}});
+  const element = () => ({append() {}, setAttribute() {}, hidden: false, disabled: false, className: "", textContent: ""});
   const document = {
     createElement: element,
     getElementById: id => (elements[id] ??= element()),
@@ -16,7 +16,9 @@ function launcher() {
   const memory = new Map();
   const opened = [];
   const context = {
-    URL, document,
+    URL, document, AbortController, Date, setTimeout, clearTimeout,
+    navigator: { onLine: overrides.onLine ?? true },
+    fetch: overrides.fetch,
     location: {assign: url => opened.push(url)},
     localStorage: {getItem: k => memory.get(k), setItem: (k, v) => memory.set(k, v)},
   };
@@ -26,7 +28,9 @@ function launcher() {
     elements.address.oninput();
   }
   const connect = () => elements.connect.onsubmit({preventDefault() {}});
-  return {enter, connect, elements, opened, memory};
+  const probe = () => elements["probe-btn"].onclick();
+  const retryProbe = () => elements["probe-retry"].onclick();
+  return {enter, connect, probe, retryProbe, elements, opened, memory};
 }
 
 test("credentials, paths, public HTTP, lookalike hosts and non-web URLs stay local", () => {
@@ -114,20 +118,37 @@ test("normalized paths, port zero and reserved launcher host never connect", () 
 
 test("the actual Electron handlers refuse public HTTP, cross-origin redirects and webviews", () => {
   const hooks = {};
-  const wc = {on(event,cb){hooks[event]=cb;}, setWindowOpenHandler(){}, getURL(){return "file:///mock/index.html";}};
-  const electron = {
-    app:{whenReady:()=>({then:fn=>fn()}),on(){}},
-    BrowserWindow:class {constructor(){this.webContents=wc;} loadURL(){return Promise.resolve();}},
-    Menu:{setApplicationMenu(){},buildFromTemplate(){}},
-    session:{defaultSession:{on(){},setPermissionCheckHandler(){},setPermissionRequestHandler(){}}}
+  const loadedUrls = [];
+  const openedExternal = [];
+  let winOpenHandler = null;
+  let webRequestHandler = null;
+  const wc = {
+    on(event,cb){hooks[event]=cb;},
+    setWindowOpenHandler(cb){winOpenHandler=cb;},
+    getURL(){return "file:///mock/index.html";},
+    stop(){},
+    reload(){},
+    setZoomLevel(){},
   };
+  const electron = {
+    app:{whenReady:()=>({then:fn=>fn()}),on(){},getPath(){return "/mock/userdata";}},
+    BrowserWindow:class {constructor(){this.webContents=wc;} on(){} loadURL(u){loadedUrls.push(u);return Promise.resolve();}},
+    Menu:{setApplicationMenu(){},buildFromTemplate(){}},
+    dialog:{showMessageBox(){}},
+    screen:{getAllDisplays(){return [{workArea:{x:0,y:0,width:1920,height:1080}}];}},
+    shell:{openExternal(u){openedExternal.push(u);}},
+    session:{defaultSession:{on(){},setPermissionCheckHandler(){},setPermissionRequestHandler(){},webRequest:{onCompleted(_,cb){webRequestHandler=cb;}}}}
+  };
+  const mod = { exports: {} };
   const source = fs.readFileSync(path.join(__dirname,"../desktop/main.cjs"),"utf8");
   vm.runInNewContext(source, {
-    __dirname: "/mock", URL, require(name) {
+    __dirname: "/mock", URL, module: mod, exports: mod.exports, setTimeout, clearTimeout,
+    require(name) {
       if(name==="electron")return electron;
       if(name==="node:url")return {pathToFileURL:()=>({href:wc.getURL()})};
       if(name==="node:path")return path;
-      throw new Error("Unexpected dependency");
+      if(name==="node:fs")return {existsSync:()=>false,readFileSync:()=>"{}",mkdirSync(){},writeFileSync(){}};
+      throw new Error("Unexpected dependency: " + name);
     }
   }, {timeout:1000});
   function allows(type,url){
@@ -147,6 +168,110 @@ test("the actual Electron handlers refuse public HTTP, cross-origin redirects an
     assert.equal(allows("will-redirect",value),false,value);
   assert.equal(allows("will-frame-navigate","https://panel.example.org/embed"),true);
   assert.equal(allows("will-frame-navigate","https://attacker.example/embed"),false);
+
+  // External popups stay denied in-app and only hand validated external HTTPS links to OS browser
+  assert.equal(winOpenHandler({url:"https://ssh.example.org/terminal"}).action, "deny");
+  assert.equal(winOpenHandler({url:"http://evil.example/plain"}).action, "deny");
+  assert.equal(winOpenHandler({url:"javascript:alert(1)"}).action, "deny");
+  assert.equal(winOpenHandler({url:"https://user:pass@ssh.example.org/"}).action, "deny");
+  assert.deepEqual(openedExternal, ["https://ssh.example.org/terminal"]);
+
+  // Main-frame load failure and HTTP 502/503 render embedded local error page with retry link
+  const beforeFail = loadedUrls.length;
+  hooks["did-fail-load"]({}, -105, "ERR_NAME_NOT_RESOLVED", "https://panel.example.org/", true);
+  assert.equal(loadedUrls.length, beforeFail + 1);
+  assert.ok(loadedUrls.at(-1).startsWith("data:text/html;charset=utf-8,"));
+  const decodedFail = decodeURIComponent(loadedUrls.at(-1).slice("data:text/html;charset=utf-8,".length));
+  assert.ok(decodedFail.includes("ERR_NAME_NOT_RESOLVED"));
+  assert.ok(decodedFail.includes('href="https://panel.example.org/"'));
+
+  // Reset error flag by navigating back to pinned origin, then verify HTTP 502 interception
+  assert.equal(allows("will-navigate","https://panel.example.org/"),true);
+  webRequestHandler({resourceType:"mainFrame",statusCode:502,url:"https://panel.example.org/"});
+  const decoded502 = decodeURIComponent(loadedUrls.at(-1).slice("data:text/html;charset=utf-8,".length));
+  assert.ok(decoded502.includes("HTTP 502"));
+});
+
+test("desktop window bounds clamp safely when secondary displays disconnect and reject corrupt state", () => {
+  const mod = { exports: {} };
+  const source = fs.readFileSync(path.join(__dirname,"../desktop/main.cjs"),"utf8");
+  vm.runInNewContext(source, {
+    __dirname: "/mock", URL, module: mod, exports: mod.exports, setTimeout, clearTimeout,
+    require(name) {
+      if(name==="electron")return {app:{whenReady:()=>({then(){}}),on(){}},BrowserWindow:class{},Menu:{},dialog:{},screen:{},shell:{},session:{}};
+      if(name==="node:url")return {pathToFileURL:()=>({href:"file:///mock/index.html"})};
+      if(name==="node:path")return path;
+      if(name==="node:fs")return {existsSync:()=>false,readFileSync:()=>"{}",mkdirSync(){},writeFileSync(){}};
+      throw new Error("Unexpected dependency: " + name);
+    }
+  }, {timeout:1000});
+  const { clampWindowBounds, buildErrorPage } = mod.exports;
+  const primaryOnly = [{ workArea: { x: 0, y: 0, width: 1440, height: 900 } }];
+
+  // Disconnected secondary display at x=2800 gets clamped completely inside primary workArea
+  const clamped = clampWindowBounds({ x: 2800, y: -400, width: 2000, height: 1200, isMaximized: false }, primaryOnly);
+  assert.equal(clamped.width, 1440);
+  assert.equal(clamped.height, 900);
+  assert.equal(clamped.x, 0);
+  assert.equal(clamped.y, 0);
+
+  // Tiny or corrupt saved bounds clamp safely to minWidth/minHeight and defaults
+  const tiny = clampWindowBounds({ x: 100, y: 100, width: 50, height: 60 }, primaryOnly);
+  assert.equal(tiny.width, 380);
+  assert.equal(tiny.height, 520);
+  const corrupt = clampWindowBounds({ x: NaN, y: Infinity, width: "bad", height: null }, primaryOnly);
+  assert.equal(corrupt.width, 1190);
+  assert.equal(corrupt.height, 820);
+  assert.equal("x" in corrupt, false);
+
+  // Diagnostic error page strictly escapes HTML/XSS payloads and blocks javascript: retry URLs
+  const evilDataUrl = buildErrorPage({
+    panelOrigin: "https://panel.example.org",
+    retryUrl: 'javascript:alert(1)" onclick="alert(2)',
+    reason: '<script>alert("xss")</script>',
+    code: -7,
+    startUrl: "file:///mock/index.html",
+  });
+  const decoded = decodeURIComponent(evilDataUrl.slice("data:text/html;charset=utf-8,".length));
+  assert.ok(!decoded.includes("<script>alert"));
+  assert.ok(!decoded.includes("javascript:alert"));
+  assert.ok(decoded.includes("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"));
+  assert.ok(decoded.includes('href="https://panel.example.org/"'));
+  assert.ok(decoded.includes("default-src 'none'"));
+});
+
+test("web launcher connectivity probe handles offline, reachable, timeout, and invalid origins", async () => {
+  // Offline state avoids fetch and shows retry button
+  let fetchCalls = 0;
+  const offlineClient = launcher({ onLine: false, fetch: async () => { fetchCalls++; return {}; } });
+  offlineClient.enter("https://panel.example.org");
+  assert.equal(await offlineClient.probe(), false);
+  assert.equal(fetchCalls, 0);
+  assert.equal(offlineClient.elements["probe-box"].className, "err");
+  assert.equal(offlineClient.elements["probe-retry"].hidden, false);
+
+  // Reachable origin succeeds with ok state
+  const okClient = launcher({ onLine: true, fetch: async (u) => { fetchCalls++; assert.equal(u, "https://panel.example.org/"); return {}; } });
+  okClient.enter("https://panel.example.org");
+  assert.equal(await okClient.probe(), true);
+  assert.equal(fetchCalls, 1);
+  assert.equal(okClient.elements["probe-box"].className, "ok");
+  assert.equal(okClient.elements["probe-retry"].hidden, true);
+
+  // Timeout/network failure displays troubleshooting guidance and retry action
+  const errClient = launcher({
+    onLine: true,
+    fetch: async () => {
+      const e = new Error("aborted");
+      e.name = "AbortError";
+      throw e;
+    },
+  });
+  errClient.enter("https://panel.example.org");
+  assert.equal(await errClient.probe(), false);
+  assert.equal(errClient.elements["probe-box"].className, "err");
+  assert.ok(errClient.elements["probe-status"].textContent.includes("Cloudflare Tunnel"));
+  assert.equal(errClient.elements["probe-retry"].hidden, false);
 });
 
 test("RFC 6761 *.localhost is permitted over HTTP while invalid IPv4 octets and bare .local are rejected", () => {

@@ -17,8 +17,12 @@ class ClientSourceTests(unittest.TestCase):
         html = (ROOT / 'web' / 'index.html').read_text(encoding='utf-8')
         self.assertIn("default-src 'none'", html)
         self.assertIn("form-action 'none'", html)
+        self.assertIn("connect-src https: http:", html)
         self.assertIn('function panelOrigin(', html)
+        self.assertIn('async function runProbe(', html)
         self.assertIn('Use HTTPS outside your private network.', html)
+        # Zero external CDN stylesheets or scripts
+        self.assertIsNone(re.search(r'<(?:script|link)[^>]+https?://', html, re.IGNORECASE))
 
     def test_desktop_shell_keeps_electron_sandbox_hardening(self):
         main_js = (ROOT / 'desktop' / 'main.cjs').read_text(encoding='utf-8')
@@ -29,6 +33,10 @@ class ClientSourceTests(unittest.TestCase):
             'webviewTag:false',
             'setWindowOpenHandler',
             'will-download',
+            'clampWindowBounds',
+            'buildErrorPage',
+            'isSafeExternalHttps',
+            'will-frame-navigate',
         ):
             self.assertIn(required, main_js)
 
@@ -45,6 +53,7 @@ class ClientSourceTests(unittest.TestCase):
             'setAllowContentAccess(false)',
             'MIXED_CONTENT_NEVER_ALLOW',
             'setAcceptThirdPartyCookies(view,false)',
+            'onReceivedHttpError',
         ):
             self.assertIn(required, java)
 

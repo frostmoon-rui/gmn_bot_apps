@@ -24,3 +24,9 @@ The panel may expose enhanced routes for Home Assistant and the authorized local
 4. A same-origin check between the request and the panel origin.
 
 API Bearer credentials are deliberately rejected on these sensitive routes. A bearer header never grants access to Home Assistant or audio library controls; it is refused even when the session cookie is otherwise valid. Clients must keep the cookie scoped to the exact panel origin and never replay or forward it elsewhere.
+
+## Client resilience & external link boundaries (v0.2.0)
+
+- **Origin-pinned recovery**: On transport failure, load timeout, or gateway `502`/`503`/`504` responses, Desktop and Android clients render a self-contained local diagnostic page (`default-src 'none'`, zero inline scripts, HTML-escaped error context) whose retry link stays pinned to the validated panel origin.
+- **External link handoff**: Desktop `setWindowOpenHandler` and post-pin cross-origin navigation refuse to load foreign origins inside the Electron shell and only hand strictly validated `https://` URLs (no credentials, non-zero port) to the operating system browser.
+- **Offline web launcher**: `web/index.html` performs user-triggered connectivity probes strictly to the validated panel origin with an `AbortController` timeout and zero external CDN fetches.

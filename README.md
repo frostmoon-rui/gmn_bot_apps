@@ -4,13 +4,14 @@ Cross-platform clients for [GMN Bot](https://github.com/frostmoon-rui/gmn_bot) a
 
 Run one bot and management panel on a Raspberry Pi or Linux host, then open the same dashboard from a phone, laptop, or desktop shell without starting a second bot or QQ session.
 
-## What is implemented (v0.1.1)
+## What is implemented (v0.1.1 + upcoming v0.2.0 reliability upgrades)
 
 | Target | Source | Packaging & security model |
 | --- | --- | --- |
-| Single-file Web launcher | [`web/index.html`](web/index.html) | Strict CSP (`default-src 'none'`), validates panel origin (`https://` externally, explicit warning for trusted LAN `http://`), remembers up to 4 origins locally. |
-| Desktop shell (Linux / Windows / macOS, x64 & ARM64) | [`desktop/main.cjs`](desktop/main.cjs), [`tools/desktop.py`](tools/desktop.py) | Sandboxed Electron shell (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`), pinned to the selected origin, blocks downloads, permissions, and popups, built from SHA-256 verified upstream Electron `v45.8.3` archives ([`tools/electron.sha256`](tools/electron.sha256)). |
-| Android WebView APK | [`android/Main.java`](android/Main.java), [`android/AndroidManifest.xml`](android/AndroidManifest.xml), [`tools/android.py`](tools/android.py) | Minimum API 26 / target API 35, disables file/content access, third-party cookies, and mixed content, pins navigation to one validated origin, and keeps signing keys outside the checkout. |
+| Single-file Web launcher | [`web/index.html`](web/index.html) | Strict CSP (`default-src 'none'`, zero external CDN), validates panel origin (`https://` externally, RFC 6761 `*.localhost` / trusted LAN `http://` with explicit warning), offline-safe connectivity probe with Cloudflare Access/Tunnel troubleshooting and one-click retry, remembers up to 4 origins locally. |
+| Desktop shell (Linux / Windows / macOS, x64 & ARM64) | [`desktop/main.cjs`](desktop/main.cjs), [`tools/desktop.py`](tools/desktop.py) | Sandboxed Electron shell (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`), persists window bounds with multi-display work-area clamping, renders local zero-JS diagnostic & retry pages on `did-fail-load` / timeout / HTTP 502–504, keeps navigation strictly pinned to the chosen origin (handing validated external `https://` links safely to the OS browser), blocks downloads, permissions, and popups, and builds from SHA-256 verified upstream Electron `v45.8.3` archives ([`tools/electron.sha256`](tools/electron.sha256)). |
+| Android WebView APK | [`android/Main.java`](android/Main.java), [`android/PanelOrigin.java`](android/PanelOrigin.java), [`android/AndroidManifest.xml`](android/AndroidManifest.xml), [`tools/android.py`](tools/android.py) | Minimum API 26 / target API 35, disables debugging, file/content access, multi-window, geolocation, third-party cookies, and mixed content, renders a local HTML-escaped reconnect page on `onReceivedError` and HTTP 502–504 `onReceivedHttpError`, pins navigation to one validated origin, and keeps signing keys outside the checkout. |
+| macOS native bundle wrapper | [`packaging/launcher.c`](packaging/launcher.c), [`packaging/macos.sh`](packaging/macos.sh) | Canonicalizes executable, Electron runtime (`S_ISREG`), and client directory (`S_ISDIR`) with `realpath()`, ignores untrusted `argv`, strips `ELECTRON_*`/`NODE_*` injection variables, and prints diagnostic errors to `stderr`. |
 
 ## Installation
 
@@ -35,7 +36,7 @@ Open the HTML file, install the APK, or extract the entire desktop archive and r
 
 Enter the server origin, including the port. For example, use https://panel.example.org on a private HTTPS gateway. If local name resolution fails, use the host's LAN address instead. HTTP on a trusted LAN requires a second confirmation and sends the login in clear text. Do not expose an HTTP panel to the public internet.
 
-Sign in on the panel. Available features depend on the host. A saved address is optional. Forgetting an address does not end a session. Sign out on shared devices. On desktop, use Ctrl+L or Cmd+L to change hosts, or Clear sessions to erase local session data. On Android use Back to return to the launcher.
+Sign in on the panel. Available features depend on the host. A saved address is optional. Forgetting an address does not end a session. Sign out on shared devices. On desktop, use `Ctrl+L`/`Cmd+L` to switch hosts, `Ctrl+R`/`Cmd+R` or `F5` to reload, `Ctrl+0`/`Cmd+0` to reset zoom, or `Clear sessions` to erase local storage, HTTP cache, and auth cache. On Android use Back to return to the launcher. Published `v0.1.0` and `v0.1.1` release archives remain unchanged until the next tagged release build.
 
 ## Panel security boundaries
 

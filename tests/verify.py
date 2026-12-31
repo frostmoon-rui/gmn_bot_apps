@@ -13,7 +13,9 @@ files = [out / "GMN-Panel.html", out / "GMN-Panel.apk"]
 with ZipFile(files[1]) as z:
     assert z.testzip() is None
     assert z.read("assets/index.html") == html
-    assert b"com/frostmoonrui/gmnpanel/Main" in z.read("classes.dex")
+    dex = z.read("classes.dex")
+    assert b"com/frostmoonrui/gmnpanel/Main" in dex
+    assert b"com/frostmoonrui/gmnpanel/PanelOrigin" in dex
 for system in ("linux", "win32", "darwin"):
     for arch in ("x64", "arm64"):
         path = out / f"GMN-Panel-{system}-{arch}.zip"

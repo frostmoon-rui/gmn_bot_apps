@@ -41,9 +41,13 @@ class NativeCLauncherHardeningTests(unittest.TestCase):
         # Must avoid unsafe strcpy/strcat/sprintf/system
         for banned in ("strcpy(", "strcat(", "sprintf(", "gets(", "system(", "popen("):
             self.assertNotIn(banned, c_src)
-        # Must check snprintf truncation against PATH_MAX
+        # Must check snprintf truncation against PATH_MAX, verify file types, and emit stderr errors
         self.assertIn("snprintf(target, PATH_MAX,", c_src)
-        self.assertIn("n > 0 && n < PATH_MAX", c_src)
+        self.assertIn("n <= 0 || n >= PATH_MAX", c_src)
+        self.assertIn("S_ISREG(st.st_mode)", c_src)
+        self.assertIn("S_ISDIR(st.st_mode)", c_src)
+        self.assertIn("fprintf(stderr,", c_src)
+        self.assertIn("int main(void)", c_src)
 
 
 class AndroidJavaHardeningTests(unittest.TestCase):
@@ -93,6 +97,8 @@ class AndroidJavaHardeningTests(unittest.TestCase):
             "MIXED_CONTENT_NEVER_ALLOW",
             "setAcceptThirdPartyCookies(view,false)",
             "onRenderProcessGone",
+            "onReceivedHttpError",
+            "PanelOrigin.errorHtml",
         ):
             self.assertIn(setting, main_java)
 
@@ -146,6 +152,14 @@ public class AdversarialOriginCheck {
         }) {
             if (!PanelOrigin.initial(PanelOrigin.parse(good))) throw new AssertionError(good);
         }
+        java.net.URI valid = PanelOrigin.parse("https://panel.example.org:8443");
+        String html = PanelOrigin.errorHtml(valid, "<script>alert('xss')</script> \\" onclick=x", 502);
+        if (html.contains("<script>alert")) throw new AssertionError("Unescaped script tag in Android errorHtml");
+        if (!html.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;")) throw new AssertionError("Missing escaped reason");
+        if (!html.contains("href=\\"https://panel.example.org:8443/\\"")) throw new AssertionError("Missing pinned retry href");
+        if (!html.contains("default-src 'none'")) throw new AssertionError("Missing strict CSP in Android errorHtml");
+        String fallback = PanelOrigin.errorHtml(null, "offline", -2);
+        if (!fallback.contains("href=\\"https://launcher.invalid/\\"")) throw new AssertionError("Null origin must fallback safely");
     }
 }
 """,
