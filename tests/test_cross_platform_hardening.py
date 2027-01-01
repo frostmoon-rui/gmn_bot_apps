@@ -228,6 +228,24 @@ class PackagingZipSlipAndQuotingHardeningTests(unittest.TestCase):
             self.assertTrue(path.is_file(), rel)
             self.assertNotIn(b"\r", path.read_bytes(), f"{rel} must use pure LF line endings")
 
+    def test_qr_image_and_api_subresources_remain_compatible_on_android_and_web(self):
+        main_java = (ROOT / "android" / "Main.java").read_text(encoding="utf-8")
+        # All navigation/error overrides must guard main frame so /api/qq/qr/image polls never tear down the panel.
+        self.assertGreaterEqual(main_java.count("req.isForMainFrame()"), 3)
+        self.assertIn("setJavaScriptEnabled(true)", main_java)
+        self.assertIn("setDomStorageEnabled(true)", main_java)
+        self.assertIn("setBackgroundColor(0xff0c101b)", main_java)
+        self.assertNotIn("LOAD_CACHE_ONLY", main_java)
+        self.assertNotIn("LOAD_CACHE_ELSE_NETWORK", main_java)
+
+        # Web launcher hands off directly to panel origin without intercepting panel API CSP/cache.
+        launcher_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('location.assign(host+"/")', launcher_html)
+        self.assertIn("cache:\"no-store\"", launcher_html)
+        web_py = (ROOT / "tools" / "web.py").read_text(encoding="utf-8")
+        self.assertIn("const assets = ['index.html', 'panel.png', 'manifest.webmanifest', 'register.js'];", web_py)
+        self.assertNotIn("/api/", web_py)
+
 
 if __name__ == "__main__":
     unittest.main()

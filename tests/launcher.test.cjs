@@ -291,3 +291,88 @@ test("RFC 6761 *.localhost is permitted over HTTP while invalid IPv4 octets and 
   client.connect();
   assert.deepEqual(client.opened, ["http://panel.localhost:8790/"]);
 });
+
+test("QQ QR image polling and no-store API requests bypass error interception and SW cache", () => {
+  // 1) Electron keeps the loaded panel intact when /api/qq/qr/image subresource returns 204/502/503 or fails
+  const hooks = {};
+  const loadedUrls = [];
+  let webRequestHandler = null;
+  const wc = {
+    on(event, cb) { hooks[event] = cb; },
+    setWindowOpenHandler() {},
+    getURL() { return "file:///mock/index.html"; },
+    stop() {},
+    reload() {},
+    setZoomLevel() {},
+  };
+  const electron = {
+    app: { whenReady: () => ({ then: fn => fn() }), on() {}, getPath() { return "/mock/userdata"; } },
+    BrowserWindow: class { constructor() { this.webContents = wc; } on() {} loadURL(u) { loadedUrls.push(u); return Promise.resolve(); } },
+    Menu: { setApplicationMenu() {}, buildFromTemplate() {} },
+    dialog: { showMessageBox() {} },
+    screen: { getAllDisplays() { return [{ workArea: { x: 0, y: 0, width: 1280, height: 800 } }]; } },
+    shell: { openExternal() {} },
+    session: { defaultSession: { on() {}, setPermissionCheckHandler() {}, setPermissionRequestHandler() {}, webRequest: { onCompleted(_, cb) { webRequestHandler = cb; } } } },
+  };
+  const mod = { exports: {} };
+  const mainSrc = fs.readFileSync(path.join(__dirname, "../desktop/main.cjs"), "utf8");
+  vm.runInNewContext(mainSrc, {
+    __dirname: "/mock", URL, module: mod, exports: mod.exports, setTimeout, clearTimeout,
+    require(name) {
+      if (name === "electron") return electron;
+      if (name === "node:url") return { pathToFileURL: () => ({ href: wc.getURL() }) };
+      if (name === "node:path") return path;
+      if (name === "node:fs") return { existsSync: () => false, readFileSync: () => "{}", mkdirSync() {}, writeFileSync() {} };
+      throw new Error("Unexpected dependency: " + name);
+    },
+  }, { timeout: 1000 });
+
+  let navOk = true;
+  hooks["will-navigate"]({ type: "will-navigate", preventDefault() { navOk = false; } }, "https://panel.example.org/");
+  assert.equal(navOk, true);
+  const countAfterLoad = loadedUrls.length;
+
+  for (const statusCode of [200, 204, 502, 503, 504]) {
+    webRequestHandler({
+      resourceType: "image",
+      statusCode,
+      url: "https://panel.example.org/api/qq/qr/image?t=1798765432",
+    });
+    webRequestHandler({
+      resourceType: "xhr",
+      statusCode,
+      url: "https://panel.example.org/api/qq/status",
+    });
+  }
+  hooks["did-fail-load"]({}, -105, "ERR_ABORTED", "https://panel.example.org/api/qq/qr/image?t=1", false);
+  assert.equal(loadedUrls.length, countAfterLoad, "subresource QR polling errors must not replace the panel");
+
+  // 2) PWA service worker template in tools/web.py must never intercept /api/qq/qr/image or /api/qq/status
+  const webPy = fs.readFileSync(path.join(__dirname, "../tools/web.py"), "utf8");
+  const swMatch = webPy.match(/WORKER = """([\s\S]*?)"""/);
+  assert.ok(swMatch, "expected WORKER template in tools/web.py");
+  const listeners = {};
+  const scope = "https://panel.example.org/";
+  vm.runInNewContext(swMatch[1].replace("VERSION", "test123"), {
+    URL,
+    self: {
+      registration: { scope },
+      addEventListener(name, fn) { listeners[name] = fn; },
+    },
+    caches: { open: async () => ({ match: async () => null }) },
+    fetch: async () => ({ ok: true }),
+  }, { timeout: 1000 });
+
+  for (const apiUrl of [
+    "https://panel.example.org/api/qq/qr/image?t=1",
+    "https://panel.example.org/api/qq/status",
+    "https://panel.example.org/api/model-routes",
+  ]) {
+    let intercepted = false;
+    listeners.fetch({
+      request: { method: "GET", url: apiUrl },
+      respondWith() { intercepted = true; },
+    });
+    assert.equal(intercepted, false, "service worker must bypass " + apiUrl);
+  }
+});
