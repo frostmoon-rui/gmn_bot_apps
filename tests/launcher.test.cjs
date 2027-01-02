@@ -15,8 +15,10 @@ function launcher(overrides = {}) {
   };
   const memory = new Map();
   const opened = [];
+  const winListeners = {};
   const context = {
     URL, document, AbortController, Date, setTimeout, clearTimeout,
+    window: { addEventListener(name, fn) { (winListeners[name] ??= []).push(fn); } },
     navigator: { onLine: overrides.onLine ?? true },
     fetch: overrides.fetch,
     location: {assign: url => opened.push(url)},
@@ -30,7 +32,8 @@ function launcher(overrides = {}) {
   const connect = () => elements.connect.onsubmit({preventDefault() {}});
   const probe = () => elements["probe-btn"].onclick();
   const retryProbe = () => elements["probe-retry"].onclick();
-  return {enter, connect, probe, retryProbe, elements, opened, memory};
+  const trigger = name => { for (const fn of winListeners[name] || []) fn(); };
+  return {enter, connect, probe, retryProbe, trigger, elements, opened, memory};
 }
 
 test("credentials, paths, public HTTP, lookalike hosts and non-web URLs stay local", () => {
@@ -122,13 +125,16 @@ test("the actual Electron handlers refuse public HTTP, cross-origin redirects an
   const openedExternal = [];
   let winOpenHandler = null;
   let webRequestHandler = null;
+  let reloadCount = 0;
+  let zoomLevel = 0;
   const wc = {
     on(event,cb){hooks[event]=cb;},
     setWindowOpenHandler(cb){winOpenHandler=cb;},
     getURL(){return "file:///mock/index.html";},
     stop(){},
-    reload(){},
-    setZoomLevel(){},
+    reload(){reloadCount++;},
+    getZoomLevel(){return zoomLevel;},
+    setZoomLevel(v){zoomLevel=v;},
   };
   const electron = {
     app:{whenReady:()=>({then:fn=>fn()}),on(){},getPath(){return "/mock/userdata";}},
@@ -185,8 +191,27 @@ test("the actual Electron handlers refuse public HTTP, cross-origin redirects an
   assert.ok(decodedFail.includes("ERR_NAME_NOT_RESOLVED"));
   assert.ok(decodedFail.includes('href="https://panel.example.org/"'));
 
-  // Reset error flag by navigating back to pinned origin, then verify HTTP 502 interception
-  assert.equal(allows("will-navigate","https://panel.example.org/"),true);
+  // Pressing F5 on the error screen retries origin + "/" instead of reloading the data: error page
+  const reloadsBeforeF5 = reloadCount;
+  let f5Prevented = false;
+  hooks["before-input-event"]({preventDefault(){f5Prevented=true;}}, {type:"keyDown",key:"F5"});
+  assert.equal(f5Prevented, true);
+  assert.equal(reloadCount, reloadsBeforeF5, "F5 on error screen must not reload data: URL");
+  assert.equal(loadedUrls.at(-1), "https://panel.example.org/");
+
+  // Pressing F5 on a live page reloads normally; Ctrl/Cmd +=, -, 0 adjust and reset zoom
+  hooks["before-input-event"]({preventDefault(){}}, {type:"keyDown",key:"F5"});
+  assert.equal(reloadCount, reloadsBeforeF5 + 1);
+  hooks["before-input-event"]({preventDefault(){}}, {type:"keyDown",key:"=",control:true});
+  assert.equal(zoomLevel, 0.5);
+  hooks["before-input-event"]({preventDefault(){}}, {type:"keyDown",key:"-",control:true});
+  assert.equal(zoomLevel, 0);
+  hooks["before-input-event"]({preventDefault(){}}, {type:"keyDown",key:"=",meta:true});
+  assert.equal(zoomLevel, 0.5);
+  hooks["before-input-event"]({preventDefault(){}}, {type:"keyDown",key:"0",control:true});
+  assert.equal(zoomLevel, 0);
+
+  // Verify HTTP 502 interception after retry restored showingError=false
   webRequestHandler({resourceType:"mainFrame",statusCode:502,url:"https://panel.example.org/"});
   const decoded502 = decodeURIComponent(loadedUrls.at(-1).slice("data:text/html;charset=utf-8,".length));
   assert.ok(decoded502.includes("HTTP 502"));
@@ -205,7 +230,14 @@ test("desktop window bounds clamp safely when secondary displays disconnect and 
       throw new Error("Unexpected dependency: " + name);
     }
   }, {timeout:1000});
-  const { clampWindowBounds, buildErrorPage } = mod.exports;
+  const { clampWindowBounds, buildErrorPage, resolveShortcutAction } = mod.exports;
+  assert.equal(resolveShortcutAction({ type: "keyDown", key: "F5" }, { origin: "https://panel.example.org", showingError: true }), "retry");
+  assert.equal(resolveShortcutAction({ type: "keyDown", key: "F5" }, { origin: "https://panel.example.org", showingError: false }), "reload");
+  assert.equal(resolveShortcutAction({ type: "keyDown", key: "F5" }, { origin: null, showingError: true }), null);
+  assert.equal(resolveShortcutAction({ type: "keyDown", key: "=", control: true }, {}), "zoomIn");
+  assert.equal(resolveShortcutAction({ type: "keyDown", key: "-", meta: true }, {}), "zoomOut");
+  assert.equal(resolveShortcutAction({ type: "keyDown", key: "0", control: true }, {}), "resetZoom");
+  assert.equal(resolveShortcutAction({ type: "keyUp", key: "F5" }, { origin: "https://panel.example.org", showingError: true }), null);
   const primaryOnly = [{ workArea: { x: 0, y: 0, width: 1440, height: 900 } }];
 
   // Disconnected secondary display at x=2800 gets clamped completely inside primary workArea
@@ -272,6 +304,27 @@ test("web launcher connectivity probe handles offline, reachable, timeout, and i
   assert.equal(errClient.elements["probe-box"].className, "err");
   assert.ok(errClient.elements["probe-status"].textContent.includes("Cloudflare Tunnel"));
   assert.equal(errClient.elements["probe-retry"].hidden, false);
+
+  // pagehide aborts an in-flight connectivity probe cleanly without leaking an error state
+  let capturedSignal = null;
+  const pagehideClient = launcher({
+    onLine: true,
+    fetch: (_u, opts) => new Promise((_resolve, reject) => {
+      capturedSignal = opts.signal;
+      opts.signal.addEventListener("abort", () => {
+        const e = new Error("aborted");
+        e.name = "AbortError";
+        reject(e);
+      });
+    }),
+  });
+  pagehideClient.enter("https://panel.example.org");
+  const pending = pagehideClient.probe();
+  assert.ok(capturedSignal && !capturedSignal.aborted);
+  pagehideClient.trigger("pagehide");
+  assert.equal(capturedSignal.aborted, true);
+  assert.equal(await pending, false);
+  assert.equal(pagehideClient.elements["probe-box"].className, "");
 });
 
 test("RFC 6761 *.localhost is permitted over HTTP while invalid IPv4 octets and bare .local are rejected", () => {

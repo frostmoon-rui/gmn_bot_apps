@@ -20,6 +20,8 @@ class ClientSourceTests(unittest.TestCase):
         self.assertIn("connect-src https: http:", html)
         self.assertIn('function panelOrigin(', html)
         self.assertIn('async function runProbe(', html)
+        self.assertIn('"pagehide"', html)
+        self.assertIn('HTTP/2', html)
         self.assertIn('Use HTTPS outside your private network.', html)
         # Zero external CDN stylesheets or scripts
         self.assertIsNone(re.search(r'<(?:script|link)[^>]+https?://', html, re.IGNORECASE))
@@ -36,6 +38,7 @@ class ClientSourceTests(unittest.TestCase):
             'clampWindowBounds',
             'buildErrorPage',
             'isSafeExternalHttps',
+            'resolveShortcutAction',
             'will-frame-navigate',
         ):
             self.assertIn(required, main_js)
@@ -54,8 +57,11 @@ class ClientSourceTests(unittest.TestCase):
             'MIXED_CONTENT_NEVER_ALLOW',
             'setAcceptThirdPartyCookies(view,false)',
             'onReceivedHttpError',
+            'onReceivedSslError',
+            'handler.cancel()',
         ):
             self.assertIn(required, java)
+        self.assertNotIn('handler.proceed', java)
 
     def test_electron_checksum_table_has_all_six_targets(self):
         lines = [ln.strip() for ln in (ROOT / 'tools' / 'electron.sha256').read_text(encoding='utf-8').splitlines() if ln.strip()]

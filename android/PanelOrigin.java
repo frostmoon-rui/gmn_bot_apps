@@ -99,7 +99,8 @@ final class PanelOrigin {
             "<h1>Unable to reach GMN Panel</h1>" +
             "<div class=\"box\"><strong>" + escapeHtml(detail) + "</strong><br><code>" + escapeHtml(shownOrigin) + "</code></div>" +
             "<ul><li>Check Wi-Fi/mobile connectivity and Cloudflare Tunnel status.</li>" +
-            "<li>Confirm your Cloudflare Access session and host service are active.</li></ul>" +
+            "<li>Confirm your Cloudflare Access session and host service are active.</li>" +
+            "<li>Verify the host TLS certificate and check if Cloudflare Tunnel uses HTTP/2 transport.</li></ul>" +
             "<div class=\"actions\"><a class=\"btn primary\" href=\"" + escapeHtml(retryHref) + "\">Retry connection</a>" +
             "<a class=\"btn\" href=\"https://launcher.invalid/\">Switch panel</a></div></main></body></html>";
     }

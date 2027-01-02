@@ -98,9 +98,16 @@ class AndroidJavaHardeningTests(unittest.TestCase):
             "setAcceptThirdPartyCookies(view,false)",
             "onRenderProcessGone",
             "onReceivedHttpError",
+            "import android.net.http.SslError;",
+            "onReceivedSslError",
+            "handler.cancel();",
+            "TLS certificate validation failed",
             "PanelOrigin.errorHtml",
         ):
             self.assertIn(setting, main_java)
+        self.assertNotIn("handler.proceed", main_java)
+        self.assertIn("HTTP/2", origin_java)
+        self.assertIn("TLS", origin_java)
 
         for good in (
             "localhost",
@@ -242,6 +249,8 @@ class PackagingZipSlipAndQuotingHardeningTests(unittest.TestCase):
         launcher_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         self.assertIn('location.assign(host+"/")', launcher_html)
         self.assertIn("cache:\"no-store\"", launcher_html)
+        self.assertIn('"pagehide"', launcher_html)
+        self.assertIn("HTTP/2", launcher_html)
         web_py = (ROOT / "tools" / "web.py").read_text(encoding="utf-8")
         self.assertIn("const assets = ['index.html', 'panel.png', 'manifest.webmanifest', 'register.js'];", web_py)
         self.assertNotIn("/api/", web_py)

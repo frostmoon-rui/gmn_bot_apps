@@ -27,6 +27,17 @@ function escapeHtml(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
+function resolveShortcutAction(input,{origin:activeOrigin,showingError:onError}={}) {
+ if(!input || input.type!=="keyDown")return null;
+ if(input.key==="F5" && activeOrigin)return onError?"retry":"reload";
+ if((input.control || input.meta) && !input.alt){
+  if(input.key==="0")return "resetZoom";
+  if(input.key==="=" || input.key==="+")return "zoomIn";
+  if(input.key==="-" || input.key==="_")return "zoomOut";
+ }
+ return null;
+}
+
 function clampWindowBounds(saved,displays,defaults={width:DEFAULT_WIDTH,height:DEFAULT_HEIGHT}){
  const areas=(Array.isArray(displays)?displays:[])
    .map(d=>d && (d.workArea || d.bounds))
@@ -210,9 +221,23 @@ function open(){
  wc.on("will-redirect",(e,url)=>{if(origin)guard(e,url);else e.preventDefault()});
  wc.on("will-frame-navigate",(e,url)=>{if(origin)guard(e,url??e?.url);else e.preventDefault()});
  wc.on("before-input-event",(event,input)=>{
-  if(!input || input.type!=="keyDown")return;
-  if(input.key==="F5" && origin){event.preventDefault();wc.reload?.();}
-  if((input.control || input.meta) && input.key==="0"){event.preventDefault();wc.setZoomLevel?.(0);}
+  const action=resolveShortcutAction(input,{origin,showingError});
+  if(!action)return;
+  event.preventDefault();
+  if(action==="retry"){
+   showingError=false;
+   win.loadURL(origin+"/").catch(()=>home());
+  }else if(action==="reload"){
+   wc.reload?.();
+  }else if(action==="resetZoom"){
+   wc.setZoomLevel?.(0);
+  }else if(action==="zoomIn"){
+   const cur=typeof wc.getZoomLevel==="function"?wc.getZoomLevel():0;
+   wc.setZoomLevel?.(Math.min(5,cur+0.5));
+  }else if(action==="zoomOut"){
+   const cur=typeof wc.getZoomLevel==="function"?wc.getZoomLevel():0;
+   wc.setZoomLevel?.(Math.max(-5,cur-0.5));
+  }
  });
  wc.on("did-start-loading",()=>{
   clearLoadTimer();
@@ -232,10 +257,10 @@ function open(){
  });
  const actions=[
   {label:"Switch panel",accelerator:"CmdOrCtrl+L",click:home},
-  {label:"Retry connection",accelerator:"CmdOrCtrl+R",click:()=>{if(origin)win.loadURL(origin+"/").catch(()=>home());else wc.reload?.();}},
+  {label:"Retry connection",accelerator:"CmdOrCtrl+R",click:()=>{if(origin){showingError=false;win.loadURL(origin+"/").catch(()=>home());}else wc.reload?.();}},
   {role:"togglefullscreen"},
-  {role:"zoomIn"},
-  {role:"zoomOut"},
+  {role:"zoomIn",accelerator:"CmdOrCtrl+="},
+  {role:"zoomOut",accelerator:"CmdOrCtrl+-"},
   {role:"resetZoom",accelerator:"CmdOrCtrl+0"},
   {label:"Clear sessions",click:async()=>{home();await session.defaultSession.clearStorageData();await session.defaultSession.clearCache?.();await session.defaultSession.clearAuthCache?.();home()}},
   {role:"quit"},
@@ -264,5 +289,5 @@ app.whenReady().then(()=>{
 app.on("window-all-closed",()=>app.quit());
 
 if(typeof module!=="undefined" && module.exports){
- module.exports={clampWindowBounds,escapeHtml,buildErrorPage,isSafeExternalHttps,initialPanel};
+ module.exports={clampWindowBounds,escapeHtml,buildErrorPage,isSafeExternalHttps,initialPanel,resolveShortcutAction};
 }

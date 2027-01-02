@@ -1,6 +1,7 @@
 package com.frostmoonrui.gmnpanel;
 
 import android.app.Activity;
+import android.net.http.SslError;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
@@ -104,6 +105,14 @@ public final class Main extends Activity {
                     if (status == 502 || status == 503 || status == 504) {
                         showError("Gateway temporarily unavailable", status);
                     }
+                }
+            }
+
+            @Override public void onReceivedSslError(WebView w, SslErrorHandler handler, SslError error) {
+                handler.cancel();
+                if (panel != null) {
+                    int code = error != null ? error.getPrimaryError() : -1;
+                    showError("TLS certificate validation failed", code);
                 }
             }
 

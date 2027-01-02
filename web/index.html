@@ -40,6 +40,7 @@ details.help{margin-top:14px;border-top:1px solid #26354d;padding-top:12px}detai
   <summary>Cloudflare Access &amp; Tunnel troubleshooting</summary>
   <ul>
     <li>HTTP 502 / 503 or timeouts usually mean <code>cloudflared</code> or <code>gmn-panel.service</code> is offline on the host.</li>
+    <li>If timeouts or stream drops occur intermittently, check whether host <code>cloudflared</code> is switched to HTTP/2 transport.</li>
     <li>If redirected or denied (HTTP 401/403), sign in through Cloudflare Access again and verify your policy email.</li>
     <li>This launcher runs completely offline with zero external CDN requests.</li>
   </ul>
@@ -148,6 +149,9 @@ function render(){
 byId("address").oninput=reset;
 byId("probe-btn").onclick=()=>runProbe();
 byId("probe-retry").onclick=()=>runProbe();
+if(typeof window!=="undefined" && typeof window.addEventListener==="function"){
+ window.addEventListener("pagehide",()=>{if(probeAbort){probeAbort.abort();probeAbort=null;}});
+}
 byId("connect").onsubmit=event=>{
  event.preventDefault();
  try{
